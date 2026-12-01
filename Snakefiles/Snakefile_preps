@@ -1,0 +1,268 @@
+
+gen0 = ['all', 'Founder', 'F1', 'FounderBC1','BC1','FounderBC2','BC2','IC','offspring','Araucana','WLfounders']
+gens2 = ['all','offspring','FounderBC1','BC1','FounderBC2','BC2','IC']
+
+
+rule prep_geno:
+    input: 
+        script = "SCRIPTS/prep_geno.r",
+        rdata = "DATA/geno/2024-04-19_IMAGEcomplete_CR_SCM_GGA6_Ref0_Alt1.RData"
+    output:
+        vcf = "INTERMEDIATE/ori/IMAGE.vcf",
+    log: "LOGS/prep/geno.log"
+    benchmark: "LOGS/prep/geno.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.rdata} {output.vcf}) &> {log}
+        """
+
+rule bfile_ori_QC:
+    input:
+        vcf = "INTERMEDIATE/ori/IMAGE.vcf",
+    output:
+        bed = "INTERMEDIATE/ori/IMAGE_QC.bed",
+        fam = "INTERMEDIATE/ori/IMAGE_QC.fam",
+        bim = "INTERMEDIATE/ori/IMAGE_QC.bim",
+    log: "LOGS/bfile/ori_QC.log"
+    benchmark: "LOGS/bfile/ori_QC.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        qc = "INTERMEDIATE/ori/IMAGE_QC" 
+    shell:
+        """
+        (
+        plink --vcf {input.vcf} --chr-set 40 --allow-extra-chr --mind 0.15 --geno 0.15 \
+        --make-bed --out {params.qc}
+        ) &> {log}
+        """
+
+rule vcf_ori_QC:
+    input:
+        vcf = "INTERMEDIATE/ori/IMAGE.vcf",
+    output:
+        out = "INTERMEDIATE/ori/IMAGE_QC.vcf",
+    log: "LOGS/vcf/ori_QC.log"
+    benchmark: "LOGS/vcf/ori_QC.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        qc = "INTERMEDIATE/ori/IMAGE_QC" 
+    shell:
+        """
+        (
+        plink --vcf {input.vcf} --chr-set 40 --allow-extra-chr --mind 0.15 --geno 0.15 \
+        --recode vcf-iid --out {params.qc}
+        ) &> {log}
+        """
+
+rule beaglephase:
+    input: 
+        vcf = "INTERMEDIATE/ori/IMAGE_QC.vcf",
+        jar = "SCRIPTS/packages/beagle.22Jul22.46e.jar"
+    output:
+        out = "INTERMEDIATE/beaglephased/IMAGE_QC.vcf.gz",
+        tbi = "INTERMEDIATE/beaglephased/IMAGE_QC.vcf.gz.tbi"
+    log: "LOGS/beagle.log"
+    benchmark: "LOGS/beagle.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 20
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        n = "INTERMEDIATE/beaglephased/IMAGE_QC"
+    shell:
+        """
+        (
+            java -Xmx$(( {resources.mem_mb} / 1000 - 2 ))g -XX:ConcGCThreads={threads} -jar {input.jar} \
+              nthreads={threads} gt={input.vcf} out={params.n}
+            bcftools index -t {output.out}
+            ) &> {log}
+        """
+
+rule get_ID_gen:
+    input:
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+        script = "SCRIPTS/get_ID_gen.r"
+    output:
+        out = "INTERMEDIATE/IDlist/IDlist_{gen}.txt",
+    log: "LOGS/get_ID/{gen}.log"
+    benchmark: "LOGS/get_ID/{gen}.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (R < {input.script} --vanilla --args {input.meta} {output.out} {wildcards.gen}) &> {log}
+        """
+
+
+rule get_covar:
+    input:
+        script = "SCRIPTS/get_covar.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+    output:
+        outgcta = "INTERMEDIATE/covar/covar_gcta.txt",
+        outbfmap = "INTERMEDIATE/covar/covar_bfmap.csv",
+    log: "LOGS/get_covar.log"
+    benchmark: "LOGS/get_covar.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (R < {input.script} --vanilla --args {input.meta} {output.outgcta} {output.outbfmap}) &> {log}
+        """
+
+
+rule prep_pheno:
+    input:
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+        script = "SCRIPTS/prep_pheno.r",
+    output:
+        out = "DATA/pheno/{pheno}.txt",
+    log: "LOGS/prep/pheno/{pheno}.log"
+    benchmark: "LOGS/prep/pheno/{pheno}.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (R < {input.script} --vanilla --args {input.meta} {output.out} {wildcards.pheno}) &> {log}
+        """
+
+
+rule QC_impute:
+    input: 
+        vcf = "Snakemake_Liftover_Impute/Output/Imputed/bcftools_lifted_imputed_gt.vcf.gz",
+    output:
+        out = protected("Snakemake_Liftover_Impute/Output/Imputed/bcftools_lifted_imputed_gt_DR2.vcf.gz"),
+        csi = protected("Snakemake_Liftover_Impute/Output/Imputed/bcftools_lifted_imputed_gt_DR2.vcf.gz.csi")
+    shadow: "shallow"
+    log: "LOGS/QC_impute.log"
+    benchmark: "LOGS/QC_impute.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 10
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *10* 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (   set +o pipefail
+            bcftools view -i 'INFO/DR2>=0.8' {input.vcf} -Oz -o {output.out} --threads {threads}
+            bcftools index -f {output.out} --threads {threads}
+            ) &> {log} || true
+        """
+
+
+rule bfile_beagle_impute:
+    input: 
+        vcf = "Snakemake_Liftover_Impute/Output/Imputed/bcftools_lifted_imputed_gt_DR2.vcf.gz",
+    output:
+        bim = ("INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bim"),
+        bed = ("INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bed"),
+        fam = ("INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.fam")
+    shadow: "shallow"
+    log: "LOGS/bfile/beagle_impute.log"
+    benchmark: "LOGS/bfile/beagle_impute.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 5
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *10* 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        n = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC"
+    shell:
+        """
+        (   set +o pipefail
+            plink --vcf {input.vcf} --out {params.n} --make-bed \
+            --allow-extra-chr --chr-set 40 --threads {threads}
+            ) &> {log}
+        """
+
+rule PCA_array:
+    input:
+        bed = "INTERMEDIATE/ori/IMAGE_QC.bed",
+        bim = "INTERMEDIATE/ori/IMAGE_QC.bim",
+        fam = "INTERMEDIATE/ori/IMAGE_QC.fam",
+    output:
+        pin = "RESULTS/PCA/array/IMAGE_QC.prune.in",
+        eivec = "RESULTS/PCA/array/IMAGE_QC_pruned.eigenvec",
+        eival = "RESULTS/PCA/array/IMAGE_QC_pruned.eigenval",
+    log: "LOGS/PCA/array.log"  
+    benchmark: "LOGS/PCA/array.bench" 
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *30* 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        arg = "--allow-extra-chr --chr-set 40 --set-missing-var-ids @:#",
+        name = "INTERMEDIATE/ori/IMAGE_QC",
+        out = "RESULTS/PCA/array/IMAGE_QC"
+    shell:
+        """
+        set +o pipefail
+        (plink --bfile {params.name} {params.arg} --indep-pairwise 100 50 0.3 --threads {threads} --out {params.out}
+          plink --bfile {params.name} {params.arg} --extract {params.out}.prune.in --pca 5000 --threads {threads} --out {params.out}_pruned
+        ) &> {log} || true
+        """
+
+rule PCA_impute:
+    input:
+        bim = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bim",
+        bed = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bed",
+        fam = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.fam",
+    output:
+        pin = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in",
+        eivec = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC_pruned.eigenvec",
+        eival = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC_pruned.eigenval",
+    log: "LOGS/PCA/impute.log"  
+    benchmark: "LOGS/PCA/impute.bench" 
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *30* 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        arg = "--allow-extra-chr --chr-set 40 --set-missing-var-ids @:#",
+        name = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC",
+        out = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC"
+    shell:
+        """
+        set +o pipefail
+        (plink --bfile {params.name} {params.arg} --indep-pairwise 100 50 0.3 --threads {threads} --out {params.out}
+          plink --bfile {params.name} {params.arg} --extract {params.out}.prune.in --pca 5000 --threads {threads} --out {params.out}_pruned
+        ) &> {log} || true
+        """
+
+

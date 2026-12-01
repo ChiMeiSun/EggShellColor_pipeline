@@ -1,0 +1,747 @@
+wildcard_constraints:
+    tset = "mean|30|late"
+
+
+checkpoint gcta_mlma_array:
+    input:
+        bed = "INTERMEDIATE/ori/IMAGE_QC.bed",
+        bim = "INTERMEDIATE/ori/IMAGE_QC.bim",
+        fam = "INTERMEDIATE/ori/IMAGE_QC.fam",
+        pheno = "DATA/pheno/{pheno}.txt",
+        id = "INTERMEDIATE/IDlist/IDlist_{gen}.txt",
+        covar = "INTERMEDIATE/covar/covar_gcta.txt",
+        grm = "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all.grm.bin"
+    output:
+        "RESULTS/gcta/mlma/{gen}/{pheno}_{gen}.mlma"
+    log: "LOGS/gcta/mlma/{gen}/{pheno}_{gen}.log"  
+    benchmark: "LOGS/gcta/mlma/{gen}/{pheno}_{gen}.bench" 
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 2
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        name = 'INTERMEDIATE/ori/IMAGE_QC',
+        out = 'RESULTS/gcta/mlma/{gen}/{pheno}_{gen}',
+        grm = "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all",
+        covar_flag = lambda wildcards, input: (
+            f"--covar {input.covar}" if wildcards.gen in ["all", "offspring", "Bw", "ww"] else ""
+        )
+    shell:
+        """
+        set +o pipefail
+        (gcta --mlma --bfile {params.name} --grm {params.grm} --keep {input.id} --autosome-num 40 --maf 0.01 \
+        --pheno {input.pheno} {params.covar_flag} --out {params.out}) &> {log} || true
+        """
+
+def get_files_mlma(wildcards):
+    filename = checkpoints.gcta_mlma_array.get(**wildcards).output[0]
+    return(filename)
+
+
+checkpoint plot_GWAS_array:
+    input:
+        mlma = get_files_mlma,
+        script = "SCRIPTS/plot_GWAS.r",
+        prunein = "RESULTS/PCA/array/IMAGE_QC.prune.in"
+    output:
+        manplot = "PLOTS/manplot/mlma/{gen}/{pheno}_{gen}.png"
+    log: "LOGS/plot/manplot/mlma/{gen}/{pheno}_{gen}.log"  
+    benchmark: "LOGS/plot/manplot/mlma/{gen}/{pheno}_{gen}.bench" 
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.mlma} {output.manplot} {wildcards.pheno} {wildcards.gen} {input.prunein}) &> {log}
+        """
+
+
+checkpoint gcta_mlma_impute:
+    input:
+        bim = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bim",
+        bed = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bed",
+        fam = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.fam",
+        pheno = "DATA/pheno/{pheno}.txt",
+        id = "INTERMEDIATE/IDlist/IDlist_{gen}.txt",
+        covar = "INTERMEDIATE/covar/covar_gcta.txt",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+    output:
+        protected("RESULTS/gcta/mlma_impute/{gen}/{pheno}_{gen}.mlma"),
+    log: "LOGS/gcta/mlma_impute/{gen}/{pheno}_{gen}.log"  
+    benchmark: "LOGS/gcta/mlma_impute/{gen}/{pheno}_{gen}.bench" 
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 5
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 50*1000,
+        time = lambda wildcards, attempt: int(attempt) *24* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        name = 'INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC',
+        out = 'RESULTS/gcta/mlma_impute/{gen}/{pheno}_{gen}',
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        covar_flag = lambda wildcards, input: (
+            f"--covar {input.covar}" if wildcards.gen in ["all", "offspring", "Bw", "ww"] else ""
+        )        
+    shell:
+        """
+        set +o pipefail
+        (gcta --mlma --bfile {params.name} --grm {params.grm} --keep {input.id} --autosome-num 40 --maf 0.01 \
+        --pheno {input.pheno} {params.covar_flag} --out {params.out} --threads {threads}) &> {log} || true
+        """
+
+
+def get_files_mlma_impute(wildcards):
+    filename = checkpoints.gcta_mlma_impute.get(**wildcards).output[0]
+    return(filename)
+
+checkpoint plot_GWAS_impute:
+    input:
+        mlma = get_files_mlma_impute,
+        script = "SCRIPTS/plot_GWAS.r",
+        prunein = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in"
+    output:
+        manplot = protected("PLOTS/manplot/mlma_impute/{gen}/{pheno}_{gen}.png")
+    log: "LOGS/plot/manplot/mlma_impute/{gen}/{pheno}_{gen}.log"  
+    benchmark: "LOGS/plot/manplot/mlma_impute/{gen}/{pheno}_{gen}.bench" 
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.mlma} {output.manplot} {wildcards.pheno} {wildcards.gen} {input.prunein}) &> {log}
+        """
+
+
+# metaGWAS requires GWAS summary statistics
+rule metaGWAS:
+    input:
+        script = "SCRIPTS/metaGWAS.r",
+        f1 = "RESULTS/gcta/mlma_impute/{gen}/L{tset}_{gen}.mlma",
+        f2 = "RESULTS/gcta/mlma_impute/{gen}/a{tset}_{gen}.mlma",
+        f3 = "RESULTS/gcta/mlma_impute/{gen}/b{tset}_{gen}.mlma",
+    output:
+        res = protected("RESULTS/metaGWAS/Lab{tset}_{gen}.txt")
+    log:
+        "LOGS/metaGWAS/Lab{tset}_{gen}.log"
+    benchmark:
+        "LOGS/metaGWAS/Lab{tset}_{gen}.bench"
+    threads: 2
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 50 * 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {output.res} {wildcards.gen} {input.f1} {input.f2} {input.f3}
+        ) &> {log}
+        """
+
+
+rule plot_metaGWAS:
+    input:
+        script = "SCRIPTS/plot_GWAS.r",
+        res = "RESULTS/metaGWAS/Lab{tset}_{gen}.txt",
+        prunein = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in"
+    output:
+        plot = "PLOTS/manplot/metaGWAS/Lab{tset}_{gen}.png",
+    log:
+        "LOGS/plot/manplot/metaGWAS/Lab{tset}_{gen}.log"
+    benchmark:
+        "LOGS/plot/manplot/metaGWAS/Lab{tset}_{gen}.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.res} {output.plot} Lab{wildcards.tset} {wildcards.gen} {input.prunein}
+        ) &> {log}
+        """
+
+
+rule get_sigSNP_array:
+    input:
+        script = "SCRIPTS/info_sigSNP.r",
+        mlma = "RESULTS/gcta/mlma/{gen}/{pheno}_{gen}.mlma",
+        prunein = "RESULTS/PCA/array/IMAGE_QC.prune.in"
+    output:
+        tab = "RESULTS/gcta/sigSNP/mlma/{gen}/{pheno}_{gen}.txt",
+    log:
+        "LOGS/gcta/sigSNP/mlma/{gen}/{pheno}_{gen}.log"
+    benchmark:
+        "LOGS/gcta/sigSNP/mlma/{gen}/{pheno}_{gen}.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.mlma} {input.prunein} {output.tab}
+        ) &> {log}
+        """
+
+rule get_sigSNP_imp:
+    input:
+        script = "SCRIPTS/info_sigSNP.r",
+        mlmaimp = "RESULTS/gcta/mlma_impute/{gen}/{pheno}_{gen}.mlma",
+        prunein = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in"
+    output:
+        tab = "RESULTS/gcta/sigSNP/mlma_impute/{gen}/{pheno}_{gen}.txt",
+    log:
+        "LOGS/gcta/sigSNP/mlma_impute/{gen}/{pheno}_{gen}.log"
+    benchmark:
+        "LOGS/gcta/sigSNP/mlma_impute/{gen}/{pheno}_{gen}.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.mlmaimp} {input.prunein} {output.tab}
+        ) &> {log}
+        """
+
+rule get_sigSNP_metaGWAS:
+    input:
+        script = "SCRIPTS/info_sigSNP.r",
+        mlmaimp = "RESULTS/metaGWAS/Lab{tset}_{gen}.txt",
+        prunein = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in"
+    output:
+        tab = "RESULTS/gcta/sigSNP/metaGWAS/Lab{tset}_{gen}.txt",
+    log:
+        "LOGS/gcta/sigSNP/metaGWAS/Lab{tset}_{gen}.log"
+    benchmark:
+        "LOGS/gcta/sigSNP/metaGWAS/Lab{tset}_{gen}.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.mlmaimp} {input.prunein} {output.tab}
+        ) &> {log}
+        """
+
+rule analysis_GWAS:
+    input:
+        mlmaarr = expand("RESULTS/gcta/mlma/{gen}/{pheno}_{gen}.mlma", pheno=gwas_phenos, gen=gwas_gens),
+        mlmaimp = expand("RESULTS/gcta/mlma_impute/{gen}/{pheno}_{gen}.mlma", pheno=gwas_phenos, gen=gwas_gens),
+        script = "SCRIPTS/analysis_GWAS.r",
+        pinarr = "RESULTS/PCA/array/IMAGE_QC.prune.in",
+        pinimp = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in",
+    output:
+        out = "RESULTS/gcta/lambdaGC.txt",
+    params:
+        pathar = "RESULTS/gcta/mlma",
+        pathimp = "RESULTS/gcta/mlma_impute",
+    log:
+        "LOGS/gcta/lambdaGC.log"
+    benchmark:
+        "LOGS/gcta/lambdaGC.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {params.pathar} {params.pathimp} {input.pinarr} {input.pinimp} {output.out}
+        ) &> {log}
+        """
+
+rule test_chr12_dilution:
+    input:
+        script = "SCRIPTS/test_chr12_dilution.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds",
+        block = "RESULTS/Blocklist/blocklist.rds",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        variants = "RESULTS/sigregions/variants.txt",
+    output:
+        "RESULTS/gcta/tests/chr12_interaction.txt",
+        "RESULTS/gcta/tests/chr12_origin.txt",
+        "RESULTS/gcta/tests/dilution_means.txt",
+        "RESULTS/gcta/tests/dilution_test.txt",
+        "RESULTS/gcta/tests/chrZ_het_by_sex.txt",
+        "RESULTS/gcta/tests/chrZ_top_snp.txt",
+    params:
+        imp = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC",
+        arr = "INTERMEDIATE/ori/IMAGE_QC",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        tmp = "INTERMEDIATE/tests",
+        out = "RESULTS/gcta/tests",
+    log:
+        "LOGS/gcta/test_chr12_dilution.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 2 * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        mkdir -p {params.tmp}
+        # top variant of every significant b* region (rule sigregions_origin), not chosen by hand
+        tail -n +2 {input.variants} | cut -f 1 > {params.tmp}/chr12.snps
+        plink --bfile {params.imp} --chr-set 40 --allow-extra-chr --extract {params.tmp}/chr12.snps --recode A --out {params.tmp}/chr12
+        plink --bfile {params.arr} --chr-set 40 --allow-extra-chr --chr 40 --recode A --out {params.tmp}/chrZ
+        Rscript --vanilla {input.script} {input.meta} {input.ped} {input.map} {input.block} {params.grm} {params.tmp}/chr12.raw {params.tmp}/chrZ.raw {params.out} {input.variants}
+        ) &> {log}
+        """
+
+
+# ---- significant regions: imputed b* GWAS in all hens and GWAS within BB, Bw and ww (insertion constant) ----
+# first file is the primary GWAS (top variant taken from it where the region is significant there)
+sigregion_files = ["RESULTS/gcta/sigSNP/mlma_impute/all/bmean_all.txt"] + \
+    expand("RESULTS/gcta/sigSNP/mlma_impute/{g}/{t}_{g}.txt", g = ["BB", "Bw", "ww"], t = ["Lmean", "amean", "bmean"]) + \
+    expand("RESULTS/gcta/sigSNP/metaGWAS/Labmean_{g}.txt", g = ["BB", "Bw", "ww"])
+
+rule sigregions:
+    # significant variants of the listed GWAS, pooled and split into regions at gaps > 1 Mb
+    input:
+        script = "SCRIPTS/define_regions.r",
+        sig = sigregion_files,
+    output:
+        reg = "RESULTS/sigregions/regions.txt",
+        rng = "RESULTS/sigregions/regions.range",
+    log: "LOGS/sigregions/regions.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 4 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {output.reg} {output.rng} {input.sig}) &> {log}
+        """
+
+rule sigregions_raw:
+    # imputed genotypes of all animals for every variant in the regions, as allele counts
+    input:
+        rng = "RESULTS/sigregions/regions.range",
+        bed = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bed",
+    output:
+        "INTERMEDIATE/sigregions/regions.raw"
+    params:
+        imp = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC",
+        out = "INTERMEDIATE/sigregions/regions",
+    log: "LOGS/sigregions/regions_raw.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (plink --bfile {params.imp} --chr-set 40 --allow-extra-chr --extract range {input.rng} --recode A --out {params.out}) &> {log}
+        """
+
+rule sigregions_origin:
+    # Araucana origin of the significant variants, the top variant of each region, and the genes in each region
+    input:
+        script = "SCRIPTS/region_origin.r",
+        raw = "INTERMEDIATE/sigregions/regions.raw",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        reg = "RESULTS/sigregions/regions.txt",
+        genes = "DATA/geno/ensembl_genes_GRCg6a.txt",
+        sig = sigregion_files,
+    output:
+        var = "RESULTS/sigregions/variants.txt",
+        origin = "RESULTS/sigregions/sig_origin.txt",
+        summ = "RESULTS/sigregions/origin_summary.txt",
+        genes = "RESULTS/sigregions/genes.txt",
+    log: "LOGS/sigregions/origin.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.raw} {input.ped} {input.reg} {input.genes} {output.var} {output.origin} {output.summ} {output.genes} {input.sig}) &> {log}
+        """
+
+rule sigregions_effects:
+    # effect of the Araucana allele on L*, a* and b* for every significant variant, from the imputed GWAS in all hens
+    input:
+        script = "SCRIPTS/region_effects.r",
+        origin = "RESULTS/sigregions/sig_origin.txt",
+        mlma = expand("RESULTS/gcta/mlma_impute/all/{t}_all.mlma", t = ["Lmean", "amean", "bmean"]),
+    output:
+        eff = "RESULTS/sigregions/sig_effects.txt",
+        summ = "RESULTS/sigregions/effects_summary.txt",
+    log: "LOGS/sigregions/effects.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 12 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.origin} {input.mlma} {output.eff} {output.summ}) &> {log}
+        """
+
+rule region_sources:
+    # per region and GWAS: significant variants, span and top variant; top variants differing from the one used -> sensitivity check
+    input:
+        script = "SCRIPTS/region_sources.r",
+        reg = "RESULTS/sigregions/regions.txt",
+        origin = "RESULTS/sigregions/sig_origin.txt",
+        sig = sigregion_files,
+    output:
+        tab = "RESULTS/sigregions/region_sources.txt",
+        alt = "RESULTS/sigregions/alt_top_variants.txt",
+    log: "LOGS/sigregions/region_sources.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 4 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.reg} {input.origin} {output.tab} {output.alt} {input.sig}) &> {log}
+        """
+
+rule sigregions_impqc:
+    # imputation quality (DR2) in the regions, array vs imputed GWAS at the array variants, genotype concordance
+    input:
+        script = "SCRIPTS/check_imputation_regions.r",
+        reg = "RESULTS/sigregions/regions.txt",
+        origin = "RESULTS/sigregions/sig_origin.txt",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+    output:
+        "RESULTS/sigregions/impqc/dr2_variants.txt",
+        "RESULTS/sigregions/impqc/dr2_summary.txt",
+        "RESULTS/sigregions/impqc/array_vs_imp.txt",
+        "RESULTS/sigregions/impqc/concordance.txt",
+    params:
+        # unfiltered imputed VCF (before DR2 >= 0.8), indexed
+        vcf = "../FineMapping_Snakemake/Snakemake_Liftover_Impute/Output/Imputed/bcftools_lifted_imputed_gt.vcf.gz",
+        out = "RESULTS/sigregions/impqc",
+    log: "LOGS/sigregions/impqc.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {params.vcf} {input.reg} {input.origin} {input.ped} {params.out}) &> {log}
+        """
+
+# ---- carrier x ww test and Araucana background test with GCTA (gcta64 --reml --reml-est-fix) ----
+# the doses come from INTERMEDIATE/tests/chr12.raw, written by rule test_chr12_dilution (top variants of rule sigregions_origin)
+rule gcta_int_prep:
+    # phenotype, covariate, keep and qcovar files, and the list of GCTA runs (jobs.txt)
+    input:
+        script = "SCRIPTS/prep_gcta_interaction.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds",
+        block = "RESULTS/Blocklist/blocklist.rds",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        dep = "RESULTS/gcta/tests/chr12_interaction.txt",
+        variants = "RESULTS/sigregions/variants.txt",
+        reg = "RESULTS/sigregions/regions.txt",
+        alt = "RESULTS/sigregions/alt_top_variants.txt",
+        rraw = "INTERMEDIATE/sigregions/regions.raw",
+        # the chr 1 signal of these GWAS defines the insertion region left out of the Araucana share
+        sig_ins = ["RESULTS/gcta/sigSNP/mlma_impute/all/amean_all.txt", "RESULTS/gcta/sigSNP/mlma_impute/all/Lmean_all.txt",
+                   "RESULTS/gcta/sigSNP/metaGWAS/Labmean_all.txt"],
+    output:
+        jobs = "INTERMEDIATE/gcta_int/jobs.txt",
+        hens = "INTERMEDIATE/gcta_int/hens.txt",
+        ins = "RESULTS/gcta/tests/insertion_region.txt",
+    params:
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        raw = "INTERMEDIATE/tests/chr12.raw",
+        out = "INTERMEDIATE/gcta_int",
+    log: "LOGS/gcta_int/prep.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.meta} {input.ped} {input.map} {input.block} {params.grm} {params.raw} {input.variants} {input.reg} {params.out} {output.ins} {input.alt} {input.rraw} {input.sig_ins}) &> {log}
+        """
+
+rule plot_regions_zoom:
+    # Supplementary Figure 5: -log10 P around the four significant regions (b* GWAS in all hens; metaGWAS in Bw hens for chr 5), with genes
+    input:
+        script = "SCRIPTS/plot_regions_zoom.r",
+        reg = "RESULTS/sigregions/regions.txt",
+        variants = "RESULTS/sigregions/variants.txt",
+        genes = "DATA/geno/ensembl_genes_GRCg6a.txt",
+        prune = "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in",
+        gwas = ["RESULTS/gcta/mlma_impute/all/bmean_all.mlma", "RESULTS/metaGWAS/Labmean_Bw.txt"],
+    output:
+        "PLOTS/sigregions/regions_zoom.png"
+    log: "LOGS/sigregions/regions_zoom.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 8 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.reg} {input.variants} {input.genes} {input.prune} {output} {input.gwas}) &> {log}
+        """
+
+rule wr_supdata_colour:
+    # Supplementary Data 5 (significant regions, allele origin, carrier x ww test) and 6 (colour by generation, background test)
+    input:
+        script = "SCRIPTS/wr_supdata_colour.r",
+        regions = "RESULTS/sigregions/regions.txt",
+        variants = "RESULTS/sigregions/variants.txt",
+        summ = "RESULTS/sigregions/origin_summary.txt",
+        origin = "RESULTS/sigregions/sig_origin.txt",
+        genes = "RESULTS/sigregions/genes.txt",
+        freq = "RESULTS/gcta/tests/chr12_origin.txt",
+        gi = "RESULTS/gcta/tests/gcta_interaction.txt",
+        sep = "RESULTS/gcta/tests/gcta_separate_fit.txt",
+        ins = "RESULTS/gcta/tests/insertion_region.txt",
+        bg = "RESULTS/gcta/tests/gcta_background.txt",
+        hens = "INTERMEDIATE/gcta_int/hens.txt",
+        colgen = "RESULTS/gcta/tests/colour_by_generation.txt",
+        rsrc = "RESULTS/sigregions/region_sources.txt",
+        alt = "RESULTS/sigregions/alt_top_variants.txt",
+        eff = "RESULTS/sigregions/sig_effects.txt",
+        effsum = "RESULTS/sigregions/effects_summary.txt",
+    output:
+        sd5 = "RESULTS/supdata/SupplementaryData5.xlsx",
+        sd6 = "RESULTS/supdata/SupplementaryData6.xlsx",
+    log: "LOGS/supdata/supdata56.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 8 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {output.sd5} {output.sd6} {input.regions} {input.variants} {input.summ} {input.origin} {input.genes} {input.freq} {input.gi} {input.sep} {input.ins} {input.bg} {input.hens} {input.colgen} {input.rsrc} {input.alt} {input.eff} {input.effsum}) &> {log}
+        """
+
+rule plot_FD_supp:
+    # supplementary figure: founder content on chr 1 in F1, BC1, BC2 and IC (insertion region shaded),
+    # White Layer content per individual, and founder segment length
+    input:
+        script = "SCRIPTS/plot_FD_supp.r",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds",
+        block = "RESULTS/Blocklist/blocklist.rds",
+        ins = "RESULTS/gcta/tests/insertion_region.txt",
+    output:
+        png = "PLOTS/FounderDetect/sup_founder_content.png",
+        tab = "RESULTS/gcta/tests/founder_content_chr1.txt",
+    log: "LOGS/plot/FD_supp.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.ped} {input.map} {input.block} {input.ins} {output.png} {output.tab}) &> {log}
+        """
+
+rule gcta_int_run:
+    # one GCTA run per line of jobs.txt (about 200 runs of a few seconds each); example of one run (chr 12_1 top variant, b*):
+    #   gcta64 --reml --grm GRM --pheno pheno_raw.txt --mpheno 3 --keep keep_offspring.txt --covar covar.txt
+    #          --qcovar qcovar_12-3374069-C-T_A.txt --reml-est-fix --out out/interaction_offspring_raw_A_12-3374069-C-T_bmean
+    # out/ is emptied first, so a failed run cannot leave the result of an earlier run in place
+    input:
+        jobs = "INTERMEDIATE/gcta_int/jobs.txt",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+    output:
+        touch("INTERMEDIATE/gcta_int/out/gcta_runs.done")
+    params:
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        dir = "INTERMEDIATE/gcta_int",
+    log: "LOGS/gcta_int/gcta_runs.log"
+    threads: 4
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 4 * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        rm -rf {params.dir}/out
+        mkdir -p {params.dir}/out
+        tail -n +2 {input.jobs} | while IFS=$'\\t' read -r job qfile analysis snp subset scale param trait mpheno pheno keep qcovar; do
+            gcta64 --reml --grm {params.grm} --pheno {params.dir}/files/$pheno --mpheno $mpheno --keep {params.dir}/files/$keep \
+                --covar {params.dir}/files/covar.txt --qcovar {params.dir}/files/$qfile --reml-est-fix --thread-num {threads} \
+                --out {params.dir}/out/$job > /dev/null 2>&1 || echo "GCTA failed: $job (see {params.dir}/out/$job.log)"
+        done
+        ) &> {log}
+        """
+
+rule gcta_int_collect:
+    # fixed effects of all GCTA runs; background models also without the GRM (lm); residual SD by group (Brown-Forsythe)
+    input:
+        script = "SCRIPTS/collect_gcta_interaction.r",
+        done = "INTERMEDIATE/gcta_int/out/gcta_runs.done",
+        jobs = "INTERMEDIATE/gcta_int/jobs.txt",
+        hens = "INTERMEDIATE/gcta_int/hens.txt",
+    output:
+        int = "RESULTS/gcta/tests/gcta_interaction.txt",
+        bg = "RESULTS/gcta/tests/gcta_background.txt",
+        sep = "RESULTS/gcta/tests/gcta_separate_fit.txt",
+        rv = "RESULTS/gcta/tests/resid_sd_by_group.txt",
+    params:
+        dir = "INTERMEDIATE/gcta_int",
+    log: "LOGS/gcta_int/collect.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {params.dir} {output.int} {output.bg}) &> {log}
+        """
+
+rule plot_dose_lines:
+    # colour against the Araucana allele dose per generation and genotype, with the GCTA slopes; slopes compared between generations
+    input:
+        script = "SCRIPTS/plot_dose_lines.r",
+        hens = "INTERMEDIATE/gcta_int/hens.txt",
+        int = "RESULTS/gcta/tests/gcta_interaction.txt",
+    output:
+        plots = directory("PLOTS/sigregions/dose_lines"),
+        tab = "RESULTS/gcta/tests/slope_by_generation.txt",
+    log: "LOGS/gcta_int/dose_lines.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 4 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.hens} {input.int} {output.plots} {output.tab}) &> {log}
+        """
+
+rule test_colour_generation:
+    # colour between BC1, BC2 and IC within Bw and ww (Kruskal-Wallis, pairwise Wilcoxon), and WL founders of the BC1 vs BC2 cohort
+    input:
+        script = "SCRIPTS/test_colour_generation.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+    output:
+        "RESULTS/gcta/tests/colour_by_generation.txt"
+    log: "LOGS/gcta_int/colour_by_generation.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 4 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.meta} {output}) &> {log}
+        """
+
+rule check_interaction_robust:
+    # earlier checks with the custom REML (kept for reference; the GCTA rules above reproduce them):
+    # SD by group, carrier x ww on colour standardised within group, background test with other exclusions
+    input:
+        script = "SCRIPTS/check_interaction_robust.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds",
+        block = "RESULTS/Blocklist/blocklist.rds",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        dep = "RESULTS/gcta/tests/chr12_interaction.txt",
+        variants = "RESULTS/sigregions/variants.txt",
+        reg = "RESULTS/sigregions/regions.txt",
+    output:
+        "RESULTS/gcta/tests/robust/scale_sd_by_group.txt",
+        "RESULTS/gcta/tests/robust/scale_check.txt",
+        "RESULTS/gcta/tests/robust/background_check.txt",
+        "RESULTS/gcta/tests/robust/custom_reml_for_gcta.txt",
+    params:
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        raw = "INTERMEDIATE/tests/chr12.raw",
+        out = "RESULTS/gcta/tests/robust",
+    log: "LOGS/robust/check.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 2 * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.meta} {input.ped} {input.map} {input.block} {params.grm} {params.raw} {input.variants} {input.reg} {params.out}) &> {log}
+        """
+
+# checkpoint gcta_mlmaloco_Gen:
+#     input:
+#         bed = "INTERMEDIATE/ori/IMAGE_QC.bed",
+#         bim = "INTERMEDIATE/ori/IMAGE_QC.bim",
+#         fam = "INTERMEDIATE/ori/IMAGE_QC.fam",
+#         pheno = "DATA/pheno/{pheno}.txt",
+#         id = "INTERMEDIATE/IDlist/IDlist_{gen}.txt",
+#         covar = "INTERMEDIATE/covar/covar_gcta.txt",
+#     output:
+#         "RESULTS/gcta/mlma-loco/{gen}/{pheno}_{gen}.loco.mlma"
+#     log: "LOGS/gcta/mlma-loco/{gen}/{pheno}_{gen}.log"  
+#     benchmark: "LOGS/gcta/mlma-loco/{gen}/{pheno}_{gen}.bench" 
+#     conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+#     threads: 2
+#     resources:
+#         mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+#         time = lambda wildcards, attempt: int(attempt) * 60,
+#         temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+#     params:
+#         name = 'INTERMEDIATE/ori/IMAGE_QC',
+#         out = 'RESULTS/gcta/mlma-loco/{gen}/{pheno}_{gen}',
+#         covar_flag = lambda wildcards, input: (
+#             f"--covar {input.covar}" if wildcards.gen in ["all", "offspring", "Bw", "ww"] else ""
+#         )
+#     shell:
+#         """
+#         set +o pipefail
+#         (gcta --mlma-loco --bfile {params.name} --keep {input.id} --autosome-num 40 --maf 0.01 \
+#         --pheno {input.pheno} {params.covar_flag} --out {params.out}) &> {log} || true
+#         """

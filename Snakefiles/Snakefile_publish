@@ -1,0 +1,155 @@
+phenos = ['Lmean','amean','bmean','L30','a30','b30','Llate','alate','blate']
+
+
+rule plot_PCA_Lab:
+    input:
+        script = "SCRIPTS/PCA.r",
+        phe = "DATA/pheno/IMAGE_metadata_traits.csv",
+    output:
+        plot = "PLOTS/PCA/Lab.pdf",
+        png = "PLOTS/PCA/Lab.png",
+    log: "LOGS/plot/plot_PCA_Lab.log"  
+    benchmark: "LOGS/plot/plot_PCA_Lab.bench" 
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *10* 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        set +o pipefail
+        (Rscript --vanilla {input.script} {input.phe} {output.plot}
+        ) &> {log} || true
+        """
+
+
+rule wrplot_overview:
+    input:
+        pheno = "DATA/pheno/IMAGE_metadata_traits.csv",
+        production = "DATA/pheno/production_traits.csv",
+        script = "SCRIPTS/wrplot_overview.r",
+    output:
+        tab = "RESULTS/publish/pheno_descriptive.txt",
+        p = "PLOTS/supdata/pheno_descriptive.pdf",
+        sup1 = "RESULTS/supdata/SupplementaryData1.txt",
+        tests = "RESULTS/supdata/genotype_tests.txt"
+    log: "LOGS/plot/overview/pheno_descriptive.log"
+    benchmark: "LOGS/plot/overview/pheno_descriptive.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (R < {input.script} --vanilla --args {input.pheno} {output.tab} {output.p} {output.sup1} {input.production} {output.tests}) &> {log}
+        """
+        
+
+rule plot_PhenoCor:
+    input:
+        pheno = "DATA/pheno/IMAGE_metadata_traits.csv",
+        script = "SCRIPTS/plot_PhenoCor.r",
+        note = "RESULTS/gcta/bireml/files/gcta-bireml-done.txt",
+        h2 = expand("RESULTS/gcta/reml/{pheno}/{gen}.hsq", pheno = phenos, gen = 'all')
+        # h2 = expand("RESULTS/BFMAP/{pheno}/VC/", pheno = phenos)
+    output:
+        p = "PLOTS/publish/PhenoCor.png",
+    log: "LOGS/plot/publish/PhenoCor.log"
+    benchmark: "LOGS/plot/publish/PhenoCor.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    params:
+        pathbi = "RESULTS/gcta/bireml/Imputed",
+        pathr = "RESULTS/gcta/reml"
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.pheno} {output.p} {params.pathbi} {params.pathr}
+        ) &> {log}
+        """
+
+rule plot_fig2:
+    input:
+        script = "SCRIPTS/plot_fig2.r",
+        phe = "DATA/pheno/IMAGE_metadata_traits.csv",
+        p1 = "PLOTS/PCA/Lab.png",                                  
+        p2 = "PLOTS/publish/PhenoCor.png",                                    
+        p3 = "PLOTS/manplot/metaGWAS/Labmean_all.png",                            
+    output:
+        p = "PLOTS/publish/fig2.png"
+    log: "LOGS/plot/publish/fig2.log"
+    benchmark: "LOGS/plot/publish/fig2.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.phe} {input.p1} {input.p2} {input.p3} {output.p}
+        ) &> {log}
+        """
+
+rule plot_sup1:
+    input:
+        script = "SCRIPTS/plot_sup1.r",
+        p1 = "PLOTS/manplot/metaGWAS/Labmean_BB.png",                                  
+        p2 = "PLOTS/manplot/metaGWAS/Labmean_Bw.png",                                    
+        p3 = "PLOTS/manplot/metaGWAS/Labmean_ww.png",                            
+    output:
+        p = "PLOTS/publish/sup1.png"
+    log: "LOGS/plot/publish/sup1.log"
+    benchmark: "LOGS/plot/publish/sup1.bench"
+    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.p1} {input.p2} {input.p3} {output.p}
+        ) &> {log}
+        """
+
+
+def collect_all_manplots(wildcards):
+    return expand("PLOTS/manplot/{folder}/{gen}/{pheno}_{gen}.png",
+                  folder=['mlma', 'mlma_impute'], gen=gwas_gens, pheno=wildcards.pheno)
+
+
+
+# requires manplot from GWAS first
+rule plot_manplot_combine:
+    input:
+        script = "SCRIPTS/plot_combine.r",
+        files = collect_all_manplots,
+    output:
+        p = "PLOTS/manplot/combine/arrimp/{pheno}.png"
+    params:
+        pathar = "PLOTS/manplot/mlma",
+        pathimp = "PLOTS/manplot/mlma_impute",
+    log: "LOGS/plot/manplot/combine/arrimp/{pheno}.log"
+    benchmark: "LOGS/plot/manplot/combine/arrimp/{pheno}.bench"
+    threads: 1
+    conda: "IMAGE_SCM"   
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *20* 1000,
+        time = lambda wildcards, attempt: int(attempt) *60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        ( Rscript --vanilla {input.script} {output.p} {params.pathar} {params.pathimp}
+        ) &> {log} 
+        """ 
+

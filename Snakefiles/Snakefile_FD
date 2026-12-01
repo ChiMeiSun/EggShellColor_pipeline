@@ -1,0 +1,147 @@
+rule prep_FD:
+    input:
+        script = "SCRIPTS/prep_FounderDetect.r",
+        vcf = "INTERMEDIATE/beaglephased/IMAGE_QC.vcf.gz",
+        rdata = "DATA/geno/2024-04-19_IMAGEcomplete_CR_SCM_GGA6_Ref0_Alt1.RData",
+        rcbmap = "DATA/geno/chicken_recombination_map.csv",
+    # protected: written read-only; to rebuild on purpose, first run chmod u+w on these files
+    output:
+        gt = protected("INTERMEDIATE/FounderDetect/gt.rds"),
+        ped = protected("INTERMEDIATE/FounderDetect/ped.rds"),
+        map = protected("INTERMEDIATE/FounderDetect/map.rds")
+    log: "LOGS/prep/FD.log"
+    benchmark: "LOGS/prep/FD.bench"
+    conda: "HaploBlocker"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *10* 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.vcf} {input.rdata} {input.rcbmap} {output.gt} {output.ped} {output.map}
+        ) &> {log}
+        """
+
+rule run_FD:
+    input:
+        script = "SCRIPTS/FounderDetect.r",
+        gt = "INTERMEDIATE/FounderDetect/gt.rds",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds"
+    output:
+        out = protected("RESULTS/Blocklist/blocklist.rds") # takes up to 2 days
+    log: "LOGS/FD.log"
+    benchmark: "LOGS/FD.bench"
+    conda: "HaploBlocker"
+    threads: 20
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *100* 1000,
+        time = lambda wildcards, attempt: int(attempt) *2*24* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.gt} {input.ped} {input.map} {output.out} {threads}
+        ) &> {log}
+        """
+
+rule plot_FD:
+    input:
+        script = "SCRIPTS/plot_FounderDetect.r",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds",
+        block = "RESULTS/Blocklist/blocklist.rds",
+        sim = "PLOTS/FounderDetect/selectMapuce/FounderContent_chr1_IC.rds"
+    output:
+        p1 = "PLOTS/FounderDetect/Haplotypes_chr1_combine.png"
+    log: "LOGS/plot/FD.log"
+    benchmark: "LOGS/plot/FD.bench"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *20* 1000,
+        time = lambda wildcards, attempt: int(attempt) *2* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.ped} {input.map} {input.block} {input.sim} {output.p1}
+        ) &> {log}
+        """
+
+rule plot_FD_chr12:
+    # supplementary figure: founder content on chr 12 and haplotype origin of the ALAS1 T allele
+    input:
+        script = "SCRIPTS/plot_FounderDetect_chr12.r",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds",
+        block = "RESULTS/Blocklist/blocklist.rds",
+        raw = "INTERMEDIATE/sigregions/regions.raw",
+        variants = "RESULTS/sigregions/variants.txt",
+        region = "RESULTS/sigregions/regions.txt",
+    output:
+        p1 = "PLOTS/FounderDetect/Haplotypes_chr12_combine.png",
+        tab = "RESULTS/gcta/tests/chr12_origin_by_haplotype.txt"
+    log: "LOGS/plot/FD_chr12.log"
+    benchmark: "LOGS/plot/FD_chr12.bench"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *20* 1000,
+        time = lambda wildcards, attempt: int(attempt) *2* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.ped} {input.map} {input.block} {input.raw} {output.p1} {output.tab} {input.variants} {input.region}
+        ) &> {log}
+        """
+
+rule sim_FD:
+    # MoBPS simulation of the backcross (Johannes Geibel's baseline.R), on our prep_FD output
+    input:
+        script = "SCRIPTS/simulate_FD.r",
+        fdown = "SCRIPTS/founder_detection_own.R",
+        gt = "INTERMEDIATE/FounderDetect/gt.rds",
+        ped = "INTERMEDIATE/FounderDetect/ped.rds",
+        map = "INTERMEDIATE/FounderDetect/map.rds"
+    output:
+        population = protected("INTERMEDIATE/FounderDetect/sim/{scenario}/population_{rep}.rds"),
+        founderSegments = protected("INTERMEDIATE/FounderDetect/sim/{scenario}/founderSegments_{rep}.rds")
+    log: "LOGS/FD_sim/{scenario}_{rep}.log"
+    benchmark: "LOGS/FD_sim/{scenario}_{rep}.bench"
+    conda: "HaploBlocker"
+    threads: lambda wildcards: 10 if wildcards.scenario.startswith("selectHB") else 1
+    params:
+        seed = lambda wildcards: int(wildcards.rep) * 100
+    resources:
+        mem_mb = lambda wildcards, attempt, threads: threads * 10000 * int(attempt) if wildcards.scenario.startswith("selectHB") else 15000 * int(attempt),
+        time = lambda wildcards, attempt: int(attempt) *2*24* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.gt} {input.ped} {input.map} {output.population} {output.founderSegments} {wildcards.scenario} {params.seed} {threads}
+        ) &> {log}
+        """
+
+rule plot_FD_sim:
+    input:
+        script = "SCRIPTS/plot_FounderDetect_sim.r",
+        # all replicates (as in Johannes's Snakefile); the script averages exactly these files (passed last)
+        fs = expand("INTERMEDIATE/FounderDetect/sim/{{scenario}}/founderSegments_{rep}.rds", rep = range(1, 20+1)),
+        map = "INTERMEDIATE/FounderDetect/map.rds",
+    output:
+        p1 = "PLOTS/FounderDetect/{scenario}/FounderContent_chr1.png",
+        p2 = "PLOTS/FounderDetect/{scenario}/FounderContent_chr1_IC.rds"
+    log: "LOGS/plot/FD_sim/{scenario}.log"
+    benchmark: "LOGS/plot/FD_sim/{scenario}.bench"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) *50* 1000,
+        time = lambda wildcards, attempt: int(attempt) *2* 60,
+        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.map} {output.p1} {output.p2} {input.fs}
+        ) &> {log}
+        """

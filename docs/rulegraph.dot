@@ -1,0 +1,220 @@
+digraph snakemake_dag {
+    graph[bgcolor=white, margin=0];
+    node[shape=box, style=rounded, fontname=sans,                 fontsize=10, penwidth=2];
+    edge[penwidth=2, color=grey];
+	0[label = "all", color = "0.21 0.6 0.85", style="rounded"];
+	1[label = "wrplot_overview", color = "0.42 0.6 0.85", style="rounded"];
+	2[label = "plot_fig2", color = "0.46 0.6 0.85", style="rounded"];
+	3[label = "plot_PCA_Lab", color = "0.20 0.6 0.85", style="rounded"];
+	4[label = "plot_PhenoCor", color = "0.54 0.6 0.85", style="rounded"];
+	5[label = "prep_gcta_bireml", color = "0.01 0.6 0.85", style="rounded"];
+	6[label = "gcta_grmbin_IMAGE_QC", color = "0.05 0.6 0.85", style="rounded"];
+	7[label = "bfile_ori_QC", color = "0.56 0.6 0.85", style="rounded"];
+	8[label = "prep_geno", color = "0.19 0.6 0.85", style="rounded"];
+	9[label = "gcta_grmbin_imputed_QC", color = "0.49 0.6 0.85", style="rounded"];
+	10[label = "get_covar", color = "0.44 0.6 0.85", style="rounded"];
+	11[label = "gcta_reml", color = "0.18 0.6 0.85", style="rounded"];
+	12[label = "prep_pheno", color = "0.22 0.6 0.85", style="rounded"];
+	13[label = "get_ID_gen", color = "0.39 0.6 0.85", style="rounded"];
+	14[label = "plot_metaGWAS", color = "0.11 0.6 0.85", style="rounded"];
+	15[label = "gcta_mlma_impute", color = "0.48 0.6 0.85", style="rounded"];
+	16[label = "PCA_impute", color = "0.62 0.6 0.85", style="rounded"];
+	17[label = "plot_FD", color = "0.06 0.6 0.85", style="rounded"];
+	18[label = "prep_FD", color = "0.37 0.6 0.85", style="rounded"];
+	19[label = "beaglephase", color = "0.32 0.6 0.85", style="rounded"];
+	20[label = "vcf_ori_QC", color = "0.58 0.6 0.85", style="rounded"];
+	21[label = "run_FD", color = "0.23 0.6 0.85", style="rounded"];
+	22[label = "plot_FD_sim", color = "0.35 0.6 0.85", style="rounded"];
+	23[label = "sim_FD", color = "0.63 0.6 0.85", style="rounded"];
+	24[label = "gcta_mlma_array", color = "0.10 0.6 0.85", style="rounded"];
+	25[label = "PCA_array", color = "0.65 0.6 0.85", style="rounded"];
+	26[label = "plot_sup1", color = "0.14 0.6 0.85", style="rounded"];
+	27[label = "plot_FD_chr12", color = "0.02 0.6 0.85", style="rounded"];
+	28[label = "sigregions_raw", color = "0.36 0.6 0.85", style="rounded"];
+	29[label = "sigregions", color = "0.00 0.6 0.85", style="rounded"];
+	30[label = "get_sigSNP_metaGWAS", color = "0.12 0.6 0.85", style="rounded"];
+	31[label = "sigregions_origin", color = "0.13 0.6 0.85", style="rounded"];
+	32[label = "plot_FD_supp", color = "0.40 0.6 0.85", style="rounded"];
+	33[label = "gcta_int_prep", color = "0.59 0.6 0.85", style="rounded"];
+	34[label = "test_chr12_dilution", color = "0.47 0.6 0.85", style="rounded"];
+	35[label = "region_sources", color = "0.25 0.6 0.85", style="rounded"];
+	36[label = "wr_supdata4", color = "0.52 0.6 0.85", style="rounded"];
+	37[label = "gcta_reml_std_mean", color = "0.51 0.6 0.85", style="rounded"];
+	38[label = "pheno_std_mean", color = "0.61 0.6 0.85", style="rounded"];
+	39[label = "covar_EAV", color = "0.26 0.6 0.85", style="rounded"];
+	40[label = "gcta_bireml_std_mean", color = "0.41 0.6 0.85", style="rounded"];
+	41[label = "gcta_bireml_std", color = "0.29 0.6 0.85", style="rounded"];
+	42[label = "pheno_std", color = "0.43 0.6 0.85", style="rounded"];
+	43[label = "wr_supdata_colour", color = "0.24 0.6 0.85", style="rounded"];
+	44[label = "gcta_int_collect", color = "0.38 0.6 0.85", style="rounded"];
+	45[label = "gcta_int_run", color = "0.55 0.6 0.85", style="rounded"];
+	46[label = "test_colour_generation", color = "0.50 0.6 0.85", style="rounded"];
+	47[label = "sigregions_impqc", color = "0.53 0.6 0.85", style="rounded"];
+	48[label = "plot_dose_lines", color = "0.04 0.6 0.85", style="rounded"];
+	49[label = "check_interaction_robust", color = "0.33 0.6 0.85", style="rounded"];
+	50[label = "mark_done", color = "0.16 0.6 0.85", style="rounded"];
+	51[label = "gcta_bireml", color = "0.07 0.6 0.85", style="rounded"];
+	52[label = "plot_GWAS_impute", color = "0.15 0.6 0.85", style="rounded"];
+	53[label = "get_sigSNP_imp", color = "0.60 0.6 0.85", style="rounded"];
+	54[label = "plot_regions_zoom", color = "0.03 0.6 0.85", style="rounded"];
+	55[label = "metaGWAS", color = "0.08 0.6 0.85", style="rounded"];
+	56[label = "sigregions_effects", color = "0.28 0.6 0.85", style="rounded"];
+	57[label = "plot_GWAS_array", color = "0.34 0.6 0.85", style="rounded"];
+	58[label = "get_sigSNP_array", color = "0.57 0.6 0.85", style="rounded"];
+	59[label = "plot_manplot_combine", color = "0.30 0.6 0.85", style="rounded"];
+	60[label = "analysis_GWAS", color = "0.17 0.6 0.85", style="rounded"];
+	59 -> 0
+	36 -> 0
+	60 -> 0
+	47 -> 0
+	49 -> 0
+	27 -> 0
+	48 -> 0
+	17 -> 0
+	54 -> 0
+	58 -> 0
+	53 -> 0
+	1 -> 0
+	32 -> 0
+	30 -> 0
+	43 -> 0
+	2 -> 0
+	34 -> 0
+	26 -> 0
+	4 -> 2
+	3 -> 2
+	14 -> 2
+	50 -> 4
+	11 -> 4
+	10 -> 5
+	9 -> 5
+	6 -> 5
+	7 -> 6
+	8 -> 7
+	10 -> 11
+	9 -> 11
+	12 -> 11
+	13 -> 11
+	55 -> 14
+	16 -> 14
+	10 -> 15
+	12 -> 15
+	9 -> 15
+	13 -> 15
+	18 -> 17
+	22 -> 17
+	21 -> 17
+	19 -> 18
+	20 -> 19
+	8 -> 20
+	18 -> 21
+	18 -> 22
+	23 -> 22
+	18 -> 23
+	7 -> 24
+	6 -> 24
+	12 -> 24
+	13 -> 24
+	10 -> 24
+	7 -> 25
+	14 -> 26
+	29 -> 27
+	28 -> 27
+	18 -> 27
+	21 -> 27
+	31 -> 27
+	29 -> 28
+	53 -> 29
+	30 -> 29
+	55 -> 30
+	16 -> 30
+	29 -> 31
+	28 -> 31
+	18 -> 31
+	53 -> 31
+	30 -> 31
+	18 -> 32
+	33 -> 32
+	21 -> 32
+	9 -> 33
+	29 -> 33
+	28 -> 33
+	18 -> 33
+	21 -> 33
+	53 -> 33
+	30 -> 33
+	31 -> 33
+	35 -> 33
+	34 -> 33
+	18 -> 34
+	9 -> 34
+	21 -> 34
+	31 -> 34
+	53 -> 35
+	31 -> 35
+	29 -> 35
+	30 -> 35
+	41 -> 36
+	37 -> 36
+	11 -> 36
+	40 -> 36
+	9 -> 37
+	39 -> 37
+	38 -> 37
+	9 -> 40
+	39 -> 40
+	38 -> 40
+	42 -> 41
+	9 -> 41
+	39 -> 41
+	46 -> 43
+	29 -> 43
+	33 -> 43
+	44 -> 43
+	31 -> 43
+	35 -> 43
+	34 -> 43
+	56 -> 43
+	45 -> 44
+	33 -> 44
+	33 -> 45
+	9 -> 45
+	18 -> 47
+	31 -> 47
+	29 -> 47
+	33 -> 48
+	44 -> 48
+	9 -> 49
+	29 -> 49
+	18 -> 49
+	21 -> 49
+	31 -> 49
+	34 -> 49
+	51 -> 50
+	10 -> 51
+	5 -> 51
+	9 -> 51
+	6 -> 51
+	15 -> 52
+	16 -> 52
+	15 -> 53
+	16 -> 53
+	29 -> 54
+	55 -> 54
+	16 -> 54
+	31 -> 54
+	15 -> 54
+	15 -> 55
+	31 -> 56
+	15 -> 56
+	25 -> 57
+	24 -> 57
+	25 -> 58
+	24 -> 58
+	52 -> 59
+	57 -> 59
+	25 -> 60
+	24 -> 60
+	15 -> 60
+	16 -> 60
+}            

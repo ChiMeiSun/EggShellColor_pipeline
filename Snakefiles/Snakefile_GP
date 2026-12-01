@@ -1,0 +1,363 @@
+phenos = ['Lmean','amean','bmean','L30','a30','b30','Llate','alate','blate']
+gens2 = ['all','offspring','FounderBC1','BC1','FounderBC2','BC2','IC','BB','Bw','ww']
+
+
+rule gcta_grmbin_IMAGE_QC:
+    input:
+        "INTERMEDIATE/ori/IMAGE_QC.bim",
+        "INTERMEDIATE/ori/IMAGE_QC.bed",
+        "INTERMEDIATE/ori/IMAGE_QC.fam",
+    output:
+        "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all.grm.bin",
+        "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all.grm.id",
+        "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all.grm.N.bin",
+    log:
+        "LOGS/gcta/GRM/GRM_bin_IMAGE_QC_all.log"
+    benchmark:
+        "LOGS/gcta/GRM/GRM_bin_IMAGE_QC_all.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 10 * 1000,
+        time = lambda wildcards, attempt: int(attempt) *2* 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        bfile = "INTERMEDIATE/ori/IMAGE_QC",
+        out = "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all"
+    shell:
+        """
+        (
+        gcta --bfile {params.bfile} --make-grm-bin --autosome-num 40 --maf 0.01 --out {params.out}
+        ) &> {log}
+        """
+
+rule gcta_grmbin_imputed_QC:
+    input:
+        "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bed",
+        "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bim",
+        "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.fam",
+    output:
+        "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.id",
+        "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.N.bin",
+    log:
+        "LOGS/gcta/GRM/GRM_bin_imputed_QC_all.log"
+    benchmark:
+        "LOGS/gcta/GRM/GRM_bin_imputed_QC_all.bench"
+    threads: 5
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 50 * 1000,
+        time = lambda wildcards, attempt: int(attempt) *24* 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        bfile = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC",
+        out = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all"
+    shell:
+        """
+        (
+        gcta --bfile {params.bfile} --make-grm-bin --autosome-num 40 --maf 0.01 --out {params.out}
+        ) &> {log}
+        """
+
+
+checkpoint prep_gcta_bireml:
+    input:
+        script = "SCRIPTS/prep_GCTA_bireml.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+        grmar = "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all.grm.bin",
+        grmimp = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        covar = "INTERMEDIATE/covar/covar_gcta.txt",
+    output:
+        pp = "RESULTS/gcta/bireml/files/pheno.txt",
+        hsq = "RESULTS/gcta/bireml/files/filehsq.txt",
+        cmd = "RESULTS/gcta/bireml/files/commands.txt",
+    log:
+        "LOGS/gcta/bireml/prep_gcta_bireml.log"
+    benchmark:
+        "LOGS/gcta/bireml/prep_gcta_bireml.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 2 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        grmar = "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all",
+        grmimp = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all"
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {input.meta} {params.grmar} {params.grmimp} {output.pp} {output.hsq} {output.cmd} {input.covar}
+        ) &> {log}
+        """
+
+def get_hsq_files(wildcards):
+    cp = checkpoints.prep_gcta_bireml.get(**wildcards)
+    hsq_file = cp.output.hsq
+
+    with open(hsq_file) as f:
+        return [line.strip().replace(".hsq", ".log") for line in f]
+
+
+rule gcta_bireml:
+    input:
+        script = "SCRIPTS/GCTA_bireml.r",
+        cmd = "RESULTS/gcta/bireml/files/commands.txt",
+        grmar = "RESULTS/gcta/GRM/GRM_bin_IMAGE_QC_all.grm.bin",
+        grmimp = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        pp = "RESULTS/gcta/bireml/files/pheno.txt",
+        covar = "INTERMEDIATE/covar/covar_gcta.txt",
+    output:
+        hsq = protected("RESULTS/gcta/bireml/{folder}/{t1}_{t2}.hsq"),
+        log = protected("RESULTS/gcta/bireml/{folder}/{t1}_{t2}.log"),
+    log:
+        "LOGS/gcta/bireml/{folder}/{t1}_{t2}.log"
+    benchmark:
+        "LOGS/gcta/bireml/{folder}/{t1}_{t2}.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) *3* 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (
+        Rscript --vanilla {input.script} {output.hsq} {input.cmd}
+        ) &> {log}
+        """
+
+
+rule mark_done:
+    input:
+        hsq_files = get_hsq_files,
+    output:
+        "RESULTS/gcta/bireml/files/gcta-bireml-done.txt"
+    log:
+        "LOGS/gcta/markdone.log"
+    shell:
+        """
+        (touch {output}) &> {log}
+        """
+
+
+rule gcta_reml:
+    input:
+        bed = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bed",
+        bim = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bim",
+        fam = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.fam",
+        pheno = "DATA/pheno/{pheno}.txt",
+        id = "INTERMEDIATE/IDlist/IDlist_{gen}.txt",
+        grmimp = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        covar = "INTERMEDIATE/covar/covar_gcta.txt",
+    output:
+        hsq = "RESULTS/gcta/reml/{pheno}/{gen}.hsq",
+    wildcard_constraints:
+        pheno = "|".join(phenos),
+        gen = "|".join(gens2)
+    log:
+        "LOGS/gcta/reml/{pheno}/{gen}.log"
+    benchmark:
+        "LOGS/gcta/reml/{pheno}/{gen}.bench"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 3*60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        bfile = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_{gen}",
+        out = "RESULTS/gcta/reml/{pheno}/{gen}",
+        covar_flag = lambda wildcards, input: (
+            f"--covar {input.covar}" if wildcards.gen in ["all", "offspring"] else ""
+        )        
+    shell:
+        """
+        (if [ ! -f {params.grm}.grm.bin ]; then
+            gcta --bfile {params.bfile} --keep {input.id} --make-grm-bin --autosome-num 40 --maf 0.01 --out {params.grm}        
+         else
+            echo "{params.grm}.grm.bin already exists. Skipping GCTA GRM creation."
+        fi
+        
+        gcta --reml --grm {params.grm} {params.covar_flag} --pheno {input.pheno} --out {params.out}
+        ) &> {log}
+        """
+
+
+# check: rg between week 30 and late with the EAV-HP effect removed
+eav_pairs = {'L30_Llate': '4 7', 'a30_alate': '5 8', 'b30_blate': '6 9'}
+# AI-REML fails for a*: the residual correlation starts at 1 and the first step sets the variances to 0
+eav_opts = {'a30_alate': '--reml-alg 2 --reml-maxit 1000'}
+
+rule covar_EAV:
+    input:
+        script = "SCRIPTS/get_covar_EAV.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+    output:
+        "INTERMEDIATE/covar/covar_gcta_EAV.txt"
+    log:
+        "LOGS/gcta/bireml_EAV/covar.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 2 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.meta} {output}) &> {log}
+        """
+
+# same check with the traits standardised within generation x genotype
+std_pairs = {'L30_Llate': '1 2', 'a30_alate': '3 4', 'b30_blate': '5 6'}
+
+rule pheno_std:
+    input:
+        script = "SCRIPTS/get_pheno_std.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+    output:
+        "RESULTS/gcta/bireml_EAV/files/pheno_std.txt"
+    log:
+        "LOGS/gcta/bireml_EAV/pheno_std.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 2 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.meta} {output}) &> {log}
+        """
+
+rule gcta_bireml_std:
+    input:
+        grmimp = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        pp = "RESULTS/gcta/bireml_EAV/files/pheno_std.txt",
+        covar = "INTERMEDIATE/covar/covar_gcta_EAV.txt",
+    output:
+        hsq = "RESULTS/gcta/bireml_EAV/Imputed_std/{pair}.hsq",
+    wildcard_constraints:
+        pair = "|".join(std_pairs)
+    log:
+        "LOGS/gcta/bireml_EAV/std_{pair}.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 3 * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        idx = lambda wildcards: std_pairs[wildcards.pair],
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        out = lambda wildcards: "RESULTS/gcta/bireml_EAV/Imputed_std/" + wildcards.pair,
+    shell:
+        """
+        (
+        gcta --reml-bivar {params.idx} --grm {params.grm} --covar {input.covar} --pheno {input.pp} --out {params.out}
+        ) &> {log}
+        """
+
+# h2 and rg of hen-mean colour with the insertion removed: hen means standardised within generation x genotype
+std_mean_pairs = {'Lmean_amean': '1 2', 'Lmean_bmean': '1 3', 'amean_bmean': '2 3'}
+
+rule pheno_std_mean:
+    input:
+        script = "SCRIPTS/get_pheno_std_mean.r",
+        meta = "DATA/pheno/IMAGE_metadata_traits.csv",
+    output:
+        "RESULTS/gcta/bireml_EAV/files/pheno_std_mean.txt"
+    log:
+        "LOGS/gcta/bireml_EAV/pheno_std_mean.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 2 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {input.meta} {output}) &> {log}
+        """
+
+rule gcta_bireml_std_mean:
+    input:
+        grmimp = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        pp = "RESULTS/gcta/bireml_EAV/files/pheno_std_mean.txt",
+        covar = "INTERMEDIATE/covar/covar_gcta_EAV.txt",
+    output:
+        hsq = "RESULTS/gcta/bireml_EAV/Imputed_std_mean/{pair}.hsq",
+    wildcard_constraints:
+        pair = "|".join(std_mean_pairs)
+    log:
+        "LOGS/gcta/bireml_EAV/std_mean_{pair}.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 3 * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        idx = lambda wildcards: std_mean_pairs[wildcards.pair],
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        out = lambda wildcards: "RESULTS/gcta/bireml_EAV/Imputed_std_mean/" + wildcards.pair,
+    shell:
+        """
+        (
+        gcta --reml-bivar {params.idx} --grm {params.grm} --covar {input.covar} --pheno {input.pp} --out {params.out}
+        ) &> {log}
+        """
+
+std_mean_traits = {'Lmean': '1', 'amean': '2', 'bmean': '3'}
+
+rule gcta_reml_std_mean:
+    # single-trait h2 of the standardised hen means (insertion removed)
+    input:
+        grmimp = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+        pp = "RESULTS/gcta/bireml_EAV/files/pheno_std_mean.txt",
+        covar = "INTERMEDIATE/covar/covar_gcta_EAV.txt",
+    output:
+        hsq = "RESULTS/gcta/bireml_EAV/Imputed_std_mean/{trait}_reml.hsq",
+    wildcard_constraints:
+        trait = "|".join(std_mean_traits)
+    log:
+        "LOGS/gcta/bireml_EAV/std_mean_reml_{trait}.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        i = lambda wildcards: std_mean_traits[wildcards.trait],
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        out = lambda wildcards: "RESULTS/gcta/bireml_EAV/Imputed_std_mean/" + wildcards.trait + "_reml",
+    shell:
+        """
+        (gcta --reml --grm {params.grm} --pheno {input.pp} --mpheno {params.i} --covar {input.covar} --out {params.out}) &> {log}
+        """
+
+rule wr_supdata4:
+    # Supplementary Data 4: h2 and rg of hen means with and without the insertion, rg week 30 vs late with and without it
+    input:
+        script = "SCRIPTS/wr_supdata4.r",
+        reml = expand("RESULTS/gcta/reml/{t}/all.hsq", t = ["Lmean", "amean", "bmean"]),
+        std_reml = expand("RESULTS/gcta/bireml_EAV/Imputed_std_mean/{t}_reml.hsq", t = std_mean_traits),
+        std_mean = expand("RESULTS/gcta/bireml_EAV/Imputed_std_mean/{p}.hsq", p = std_mean_pairs),
+        std_age = expand("RESULTS/gcta/bireml_EAV/Imputed_std/{p}.hsq", p = std_pairs),
+    output:
+        xlsx = "RESULTS/supdata/SupplementaryData4.xlsx",
+        txt = "RESULTS/supdata/h2_rg_colour.txt",
+    log: "LOGS/supdata/supdata4.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 2 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {output.xlsx} {output.txt} RESULTS/gcta/reml RESULTS/gcta/bireml_EAV/Imputed_std_mean RESULTS/gcta/bireml/Imputed RESULTS/gcta/bireml_EAV/Imputed_std) &> {log}
+        """
