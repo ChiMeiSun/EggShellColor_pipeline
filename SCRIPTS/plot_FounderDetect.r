@@ -3,7 +3,8 @@
 # "INTERMEDIATE/FounderDetect/map.rds",  
 # "RESULTS/Blocklist/blocklist.rds",
 # "PLOTS/FounderDetect/selectMapuce/FounderContent_chr1_IC.rds",
-# "PLOTS/FounderDetect/Haplotypes_chr1_combine.png"
+# "PLOTS/FounderDetect/Haplotypes_chr1_combine.png",
+# "PLOTS/FounderDetect/selectRecomb/FounderContent_chr1_IC.rds"
 # )
 
 
@@ -23,6 +24,7 @@ in_rds_map <- args[2]
 in_blocklist <- args[3]
 in_sim <- args[4]
 out1 <- args[5]
+in_sim2 <- args[6]   # simulation with selection for recombination close to the insertion (selectRecomb)
 
 
 # read data
@@ -30,6 +32,7 @@ ped <- readRDS(in_rds_ped)
 map <- readRDS(in_rds_map)
 blocklist <- readRDS(in_blocklist)
 sim <- readRDS(in_sim)
+sim2 <- readRDS(in_sim2)
 
 # def functions
 block_collapse <- function(runs){
@@ -192,27 +195,34 @@ ggfc <- ggplot(tmp_WL_cont)+
 mean_reps <- sim[, .(mean_fc = mean(fc)), 
                       by = .(generation, POS, origin)]
 
-ggsim <- ggplot(sim) +
-    aes(x = POS, y = fc, color = origin, group = interaction(origin, rep)) +
-    geom_line(alpha = 0.15) +
-    geom_line(
-        data = mean_reps,
-        aes(x = POS, y = mean_fc, color = origin, group = origin),
-        alpha = 1) +
-    geom_hline(yintercept = expfc, 
-                color = c("turquoise4", "grey"), 
-                linetype = 2) +
+# C: Araucana content in IC, observed vs mean of the two simulations (random selection among carriers,
+# selection for recombination close to the insertion); bands: 10-90 % range over the replicates
+obs <- tmp_WL_cont[origin == "Ara", .(what = "obs", POS = pos / 1e6, fc = cont)]
+sims <- rbindlist(list(random = sim[origin == "Araucana"], recomb = sim2[origin == "Araucana"]), idcol = "what")
+sumsim <- sims[, .(fc = mean(fc), lo = quantile(fc, 0.1), hi = quantile(fc, 0.9)), by = .(what, POS)]
+
+labs_what <- c(obs = "Observed (IC)",
+               random = "Simulation, random selection among carriers",
+               recomb = "Simulation, selection for recombination close to the insertion")
+cols <- c(obs = "turquoise4", random = "firebrick", recomb = "#5E3C99")
+
+ggsim <- ggplot() +
+    geom_ribbon(data = sumsim, aes(x = POS, ymin = lo, ymax = hi, fill = what), alpha = 0.07) +
+    geom_line(data = sumsim, aes(x = POS, y = fc, colour = what), linewidth = 0.5) +   # 0.5 = ggplot default, as in panel B
+    geom_line(data = obs, aes(x = POS, y = fc, colour = what), linewidth = 0.5) +
+    geom_hline(yintercept = expfc[1], linetype = 2, colour = "grey40") +
     geom_vline(xintercept = posin, linetype = 2, color = "red") +
-    scale_color_manual(values = c("Araucana" = "turquoise4", "WL" = "grey")) +
-    scale_y_continuous(limits = c(0, 1)) +  # Fixed y-axis
+    scale_colour_manual(values = cols, labels = labs_what, breaks = names(labs_what)) +
+    scale_fill_manual(values = cols, guide = "none") +
+    coord_cartesian(ylim = c(0, 0.6)) +
+    guides(colour = guide_legend(ncol = 1, override.aes = list(linewidth = 1.5))) +
     theme_minimal(base_size = 14) +
-    labs(y = "Founder Content", x = "position [Mb]", subtitle = "C. Simulation with Selection (IC)")+
-    theme(legend.position = "none") +
+    labs(y = "Araucana content", x = "position [Mb]", colour = NULL,
+         subtitle = "C. Observed and simulated Araucana content (IC)") +
     theme(legend.position = "bottom")
 
-
-combined <- (gghaplo / ggfc / ggsim)
-ggsave(out1, combined, width = 10, height = 10, dpi = 300)
+combined <- (gghaplo / ggfc / ggsim) + plot_layout(heights = c(1, 1, 1.15))
+ggsave(out1, combined, width = 10, height = 11, dpi = 300)
 
 
 

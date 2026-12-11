@@ -121,6 +121,43 @@ if(grepl("^selectSNP[2]{0,1}_[[:digit:]]+_[[:digit:]]+$",scenario) | grepl("^sel
 #   - add litters
 #   - adapt better recombination rate
 
+# selectRecomb: choose carriers with the shortest Araucana segment over the insertion ----------
+# get.recombi() gives, per animal and haplotype, the breakpoints on a genome-wide Morgan scale (chr 1 first,
+# from 0) and the origin of each piece (column 2: 1 = Araucana founders, 2 = WL founders)
+ins_M <- tmp_map[ID == "MAPUCE_INS", POS_M]
+chr1_end_M <- tmp_map[CHROM == "1", max(POS_M)]
+
+# length (Morgan) of the Araucana segment(s) that contain the insertion; 0 if no haplotype carries Araucana there
+ara_len_at_ins <- function(pop, db) {
+    rec <- get.recombi(pop, database = db)
+    len <- sapply(rec, function(r) {
+        sum(sapply(1:2, function(n) {
+            pos <- r[[n]]; ori <- r[[n + 2]][, 2]
+            k <- findInterval(ins_M, pos, rightmost.closed = TRUE)
+            if (ori[k] != 1) return(0)
+            a <- k; while (a > 1 && ori[a - 1] == 1) a <- a - 1
+            b <- k; while (b < length(ori) && ori[b + 1] == 1) b <- b + 1
+            min(pos[b + 1], chr1_end_M) - max(pos[a], 0)
+        }))
+    })
+    names(len) <- sapply(rec, function(r) names(r[[5]]))
+    len
+}
+
+# database rows of the n carriers with the shortest Araucana segment over the insertion
+select_short <- function(pop, cohort, n) {
+    db <- get.database(pop, cohort = cohort)
+    geno <- get.geno(pop, database = db)
+    len <- ara_len_at_ins(pop, db)
+    stopifnot(identical(names(len), colnames(geno)))
+    car <- which(geno["MAPUCE_INS", ] >= 1)
+    sel <- car[order(len[car])][seq_len(n)]
+    message(cohort, ": ", length(car), " carriers, selected ", n, ", mean segment ",
+            round(mean(len[sel]) * 100, 1), " cM (all carriers ", round(mean(len[car]) * 100, 1), " cM)")
+    sel <- db[1, 3] + sel - 1
+    cbind(db[1, 1], db[1, 2], sel, sel)
+}
+
 message(Sys.time(), " data loaded")
 # create founder populations in MoBPS ------------------------------------------
 pop <- creating.diploid(
@@ -169,7 +206,7 @@ pop <- breeding.diploid(
 message(Sys.time(), " F1 done")
 # generate BC1 ----------------------------------------------------------
 ## select individuals from F1
-if(scenario %in% c("baseline","selectMapuce") | startsWith(scenario,"selectHB") | startsWith(scenario,"selectSNP")){
+if(scenario %in% c("baseline","selectMapuce","selectRecomb") | startsWith(scenario,"selectHB") | startsWith(scenario,"selectSNP")){
 
     db <- get.database(pop,cohort="F1_m")
     db <- cbind(db[,1],db[,2],db[,3]:db[,4],db[,3]:db[,4])
@@ -212,6 +249,10 @@ if(scenario == "baseline"){
     tmp_sel <- which(tmp_geno["MAPUCE_INS",] >= 1)
     db <- cbind(db[,1],db[,2],tmp_sel,tmp_sel)
     db <- db[sample(1:nrow(db),n_BC1_M_sel),]
+
+}else if(scenario == "selectRecomb"){
+
+    db <- select_short(pop, "BC1_m", n_BC1_M_sel)
 
 }else if(startsWith(scenario,"selectHB")){
     db <- get.database(pop,cohort="BC1_m")
@@ -359,6 +400,11 @@ for(gen_ic in gens[startsWith(gens,"IC")]){
         tmp_sel <- which(tmp_geno["MAPUCE_INS",] >= 1)
         db <- cbind(db[,1],db[,2],tmp_sel,tmp_sel)
         db_f <- db[sample(1:nrow(db),n_BC2_F_sel),]
+
+    }else if(scenario == "selectRecomb"){
+
+        db_m <- select_short(pop, paste0(prev_gen, "_m"), n_BC2_M_sel)
+        db_f <- select_short(pop, paste0(prev_gen, "_f"), n_BC2_F_sel)
 
     }else if(startsWith(scenario,"selectHB")){
         db <- get.database(pop,cohort=paste0(prev_gen,"_m"))

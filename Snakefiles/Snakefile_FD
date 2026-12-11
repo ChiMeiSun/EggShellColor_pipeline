@@ -51,7 +51,8 @@ rule plot_FD:
         ped = "INTERMEDIATE/FounderDetect/ped.rds",
         map = "INTERMEDIATE/FounderDetect/map.rds",
         block = "RESULTS/Blocklist/blocklist.rds",
-        sim = "PLOTS/FounderDetect/selectMapuce/FounderContent_chr1_IC.rds"
+        sim = "PLOTS/FounderDetect/selectMapuce/FounderContent_chr1_IC.rds",
+        sim2 = "PLOTS/FounderDetect/selectRecomb/FounderContent_chr1_IC.rds"
     output:
         p1 = "PLOTS/FounderDetect/Haplotypes_chr1_combine.png"
     log: "LOGS/plot/FD.log"
@@ -64,7 +65,7 @@ rule plot_FD:
         temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
     shell:
         """
-        (Rscript --vanilla {input.script} {input.ped} {input.map} {input.block} {input.sim} {output.p1}
+        (Rscript --vanilla {input.script} {input.ped} {input.map} {input.block} {input.sim} {output.p1} {input.sim2}
         ) &> {log}
         """
 
