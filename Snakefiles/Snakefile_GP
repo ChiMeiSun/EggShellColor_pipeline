@@ -339,6 +339,65 @@ rule gcta_reml_std_mean:
         (gcta --reml --grm {params.grm} --pheno {input.pp} --mpheno {params.i} --covar {input.covar} --out {params.out}) &> {log}
         """
 
+rule gcta_grm_imputed_nochr1:
+    # GRM from the imputed variants without chr 1 (insertion chromosome), to check whether the h2 left after
+    # standardising within generation x genotype comes from chr 1
+    input:
+        bed = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bed",
+        bim = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.bim",
+        fam = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC.fam",
+    output:
+        snps = "RESULTS/gcta/GRM/chr1_variants.snplist",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_nochr1.grm.bin",
+        id = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_nochr1.grm.id",
+        N = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_nochr1.grm.N.bin",
+    log: "LOGS/gcta/GRM/GRM_bin_imputed_QC_nochr1.log"
+    threads: 8
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 60 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 24 * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        bfile = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC",
+        out = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_nochr1"
+    shell:
+        """
+        (awk '$1==1 {{print $2}}' {input.bim} > {output.snps}
+        gcta --bfile {params.bfile} --exclude {output.snps} --make-grm-bin --autosome-num 40 --maf 0.01 --thread-num {threads} --out {params.out}
+        ) &> {log}
+        """
+
+nochr1_models = ['withinsertion', 'std']
+
+rule gcta_reml_nochr1:
+    # single-trait h2 of the hen means with the GRM without chr 1:
+    # withinsertion = colour as measured (as RESULTS/gcta/reml/<trait>/all.hsq); std = standardised within generation x genotype
+    input:
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_nochr1.grm.bin",
+        pheno = lambda wildcards: "DATA/pheno/" + wildcards.trait + ".txt" if wildcards.model == "withinsertion" else "RESULTS/gcta/bireml_EAV/files/pheno_std_mean.txt",
+        covar = lambda wildcards: "INTERMEDIATE/covar/covar_gcta.txt" if wildcards.model == "withinsertion" else "INTERMEDIATE/covar/covar_gcta_EAV.txt",
+    output:
+        hsq = "RESULTS/gcta/reml_nochr1/{trait}_{model}.hsq",
+    wildcard_constraints:
+        trait = "|".join(std_mean_traits),
+        model = "|".join(nochr1_models)
+    log: "LOGS/gcta/reml_nochr1/{trait}_{model}.log"
+    conda: "IMAGE_SCM"
+    threads: 1
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 3 * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    params:
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_nochr1",
+        mpheno = lambda wildcards: "" if wildcards.model == "withinsertion" else "--mpheno " + std_mean_traits[wildcards.trait],
+        out = lambda wildcards: "RESULTS/gcta/reml_nochr1/" + wildcards.trait + "_" + wildcards.model,
+    shell:
+        """
+        (gcta --reml --grm {params.grm} --pheno {input.pheno} {params.mpheno} --covar {input.covar} --out {params.out}) &> {log}
+        """
+
 rule wr_supdata4:
     # Supplementary Data 4: h2 and rg of hen means with and without the insertion, rg week 30 vs late with and without it
     input:
@@ -347,6 +406,7 @@ rule wr_supdata4:
         std_reml = expand("RESULTS/gcta/bireml_EAV/Imputed_std_mean/{t}_reml.hsq", t = std_mean_traits),
         std_mean = expand("RESULTS/gcta/bireml_EAV/Imputed_std_mean/{p}.hsq", p = std_mean_pairs),
         std_age = expand("RESULTS/gcta/bireml_EAV/Imputed_std/{p}.hsq", p = std_pairs),
+        nochr1 = expand("RESULTS/gcta/reml_nochr1/{t}_{m}.hsq", t = std_mean_traits, m = nochr1_models),
     output:
         xlsx = "RESULTS/supdata/SupplementaryData4.xlsx",
         txt = "RESULTS/supdata/h2_rg_colour.txt",
@@ -359,5 +419,5 @@ rule wr_supdata4:
         temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
     shell:
         """
-        (Rscript --vanilla {input.script} {output.xlsx} {output.txt} RESULTS/gcta/reml RESULTS/gcta/bireml_EAV/Imputed_std_mean RESULTS/gcta/bireml/Imputed RESULTS/gcta/bireml_EAV/Imputed_std) &> {log}
+        (Rscript --vanilla {input.script} {output.xlsx} {output.txt} RESULTS/gcta/reml RESULTS/gcta/bireml_EAV/Imputed_std_mean RESULTS/gcta/bireml/Imputed RESULTS/gcta/bireml_EAV/Imputed_std RESULTS/gcta/reml_nochr1) &> {log}
         """
