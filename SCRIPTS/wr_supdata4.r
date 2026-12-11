@@ -54,7 +54,7 @@ print(res[, .(parameter, trait1, trait2, GRM, estimate = round(estimate, 3), se 
 readme <- data.table(Notes = c(
     "GCTA REML with the genomic relationship matrix (GRM) from imputed variants (GRM_bin_imputed_QC_all). L*mean, a*mean and b*mean: mean over all records of each hen; week 30 and late: see Methods.",
     "L*mean, a*mean, b*mean (and week 30, late): colour as measured, generation as a fixed effect.",
-    "standardised: colour standardised to mean 0 and SD 1 within generation x EAV-HP genotype before the analysis, with generation x genotype as a fixed effect. Standardising takes the mean differences between insertion genotypes and the larger variance of carriers out of the phenotype; the insertion itself stays in the genome and in the GRM. h2 and rg of standardised colour describe the genetic variation within insertion genotypes.",
+    "standardised: colour standardised to mean 0 and SD 1 within generation x EAV-HP genotype before the analysis, with generation x genotype as a fixed effect. The GRMs are the same as for colour as measured.",
     "h2: single-trait REML. rg between colours: bivariate REML of the means over all records. rg week 30 vs late: bivariate REML of the week 30 and late records of the same colour (based on different measurements, except in IC, where the week 36 record contributed to both).",
     "GRM: 'all chromosomes' = GRM from all imputed variants; 'without chr 1' = GRM from the imputed variants without chr 1 (3,914,516 of 4,868,808 variants).",
     "An rg of 1 lies on the boundary of the parameter space and means not distinguishable from 1. n: number of records in the analysis as reported by GCTA (in bivariate analyses the records of both traits, so about two per hen)."))
