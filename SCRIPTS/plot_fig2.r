@@ -14,6 +14,8 @@ ppcap <- args[2]
 pcorp <- args[3]
 pmgwasp <- args[4]
 outp <- args[5]
+# optional 6th argument: "facet" = bottom row with one panel per generation
+layout <- if (length(args) >= 6) args[6] else "dodge"
 
 tt = c('Lmean','amean','bmean')
 color_gen = c("FounderBC1"="darkorange", "BC1"="chocolate4", "FounderBC2"="darkolivegreen3", "BC2"="azure4", "IC"="antiquewhite3",
@@ -31,25 +33,32 @@ tab <- melt(tab, id.var = c("Patient_ID", "Generation", "Genotype"), measure.var
 tab$Generation <- factor(tab$Generation, levels = gens)
 
 
-# ── Helper: add whitespace border around image ────────────────────────────────
+# â”€â”€ Helper: add whitespace border around image â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 add_border <- function(img, border = 40) {
   image_border(img, color = "white", geometry = paste0(border, "x", border))
 }
-# ── Helper: save ggplot to magick image ──────────────────────────────────────
+# â”€â”€ Helper: save ggplot to magick image â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 gg_to_magick <- function(gg, width = 1800, height = 1400) {
   tmp <- tempfile(fileext = ".png")
   ggsave(tmp, gg, width = width/300, height = height/300, dpi = 300, bg = "white")
   image_read(tmp)
 }
 
-# ── Helper: add label (A, B, C...) to magick image ───────────────────────────
+# â”€â”€ Helper: add label (A, B, C...) to magick image â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# The letter is drawn by ggplot (same font as the axis text) and placed on the image,
+# because image_annotate(font = "sans") gave a script font on the HPC.
 add_label <- function(img, label, size = 80) {
-  image_annotate(img, label, size = size, weight = 700,
-                font = "sans",
-                 gravity = "NorthWest", location = "+10+10", color = "black")
+  gl <- ggplot() +
+    annotate("text", x = 0, y = 0, label = label, fontface = "bold", size = size * 72 / 300 / .pt, hjust = 0, vjust = 1) +
+    scale_x_continuous(limits = c(0, 1), expand = c(0, 0)) +
+    scale_y_continuous(limits = c(-1, 0), expand = c(0, 0)) +
+    theme_void()
+  tmp <- tempfile(fileext = ".png")
+  ggsave(tmp, gl, width = 2 * size / 300, height = 1.4 * size / 300, dpi = 300, bg = "transparent")
+  image_composite(img, image_read(tmp), gravity = "NorthWest", offset = "+10+10")
 }
 
-# ── Row 1: read existing images, resize to same height ───────────────────────
+# â”€â”€ Row 1: read existing images, resize to same height â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 target_h <- 1400
 
 img_pca  <- image_read(ppcap)  |> image_resize(paste0("x", target_h))
@@ -66,7 +75,7 @@ img_mgwa <- add_label(img_mgwa, "C") |> add_border()
 
 row1 <- image_append(image_join(img_pca, img_cor, img_mgwa), stack = FALSE)
 
-# ── Helper: extract legend as magick image ────────────────────────────────────
+# â”€â”€ Helper: extract legend as magick image â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 get_legend_magick <- function(gg, width = 400, height = 1400) {
   gg_leg <- gg + theme(legend.position = "right")
   tmp <- tempfile(fileext = ".png")
@@ -75,7 +84,7 @@ get_legend_magick <- function(gg, width = 400, height = 1400) {
   image_read(tmp)
 }
 
-# ── Row 2: all plots WITHOUT legend, same size ────────────────────────────────
+# â”€â”€ Row 2: all plots WITHOUT legend, same size â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 target_w2 <- 1600  # fix width too
 gglist <- list()
 
@@ -85,6 +94,20 @@ axis_ends <- list("Lmean" = c("dark", "light"), "amean" = c("green", "red"), "bm
 
 for (i in seq_along(tt)) {
   t <- tt[i]
+  if (layout == "facet") {
+    # one panel per generation, genotype on the x axis; y axis shared by all panels
+    ends <- data.frame(Generation = factor(gens[1], levels = gens), x = -Inf,
+                       y = c(-Inf, Inf), label = axis_ends[[t]], hjust = c(-0.1, 1.1))
+    gglist[[i]] <- ggplot(tab[trait == t]) +
+      geom_boxplot(aes(x = Genotype, y = value, fill = Genotype)) +
+      geom_text(data = ends, aes(x = x, y = y, label = label, hjust = hjust),
+                angle = 90, vjust = 1.4, size = 3, colour = "grey25") +
+      facet_grid(. ~ Generation, scales = "free_x", space = "free_x",
+                 labeller = as_labeller(c(FounderBC1 = "Founder\nBC1", FounderBC2 = "Founder\nBC2", BC1 = "BC1", BC2 = "BC2", IC = "IC"))) +
+      scale_fill_manual(values = color_gen) +
+      labs(title = trait_lab[[t]], x = "", y = "Value") +
+      theme(legend.position = "none")
+  } else {
   gglist[[i]] <- ggplot(tab[trait == t]) +
     geom_boxplot(aes(x = Generation, y = value, fill = Genotype)) +
     # geom_violin(aes(x = Generation, y = value, fill = Genotype)) +
@@ -93,6 +116,7 @@ for (i in seq_along(tt)) {
     scale_fill_manual(values = color_gen) +
     labs(title = trait_lab[[t]], x = "", y = "Value") +
     theme(legend.position = "none")  # no legend on any
+  }
 }
 
 # save legend from any of the plots (they all share same fill)
@@ -117,7 +141,7 @@ img_legend <- add_border(img_legend)
 
 row2 <- image_append(image_join(img_d, img_e, img_f, img_legend), stack = FALSE)
 
-# ── Make rows same width before stacking ─────────────────────────────────────
+# â”€â”€ Make rows same width before stacking â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 w1 <- image_info(row1)$width
 w2 <- image_info(row2)$width
 target_w <- max(w1, w2)
@@ -125,7 +149,7 @@ target_w <- max(w1, w2)
 row1 <- image_resize(row1, paste0(target_w, "x"))
 row2 <- image_resize(row2, paste0(target_w, "x"))
 
-# ── Stack rows and save ───────────────────────────────────────────────────────
+# â”€â”€ Stack rows and save â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 final <- image_append(image_join(row1, row2), stack = TRUE)
 image_write(final, path = outp, format = "png")
 
