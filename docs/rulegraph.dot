@@ -38,7 +38,7 @@ digraph snakemake_dag {
 	33[label = "gcta_int_prep", color = "0.59 0.6 0.85", style="rounded"];
 	34[label = "test_chr12_dilution", color = "0.47 0.6 0.85", style="rounded"];
 	35[label = "region_sources", color = "0.25 0.6 0.85", style="rounded"];
-	36[label = "wr_supdata4", color = "0.52 0.6 0.85", style="rounded"];
+	36[label = "wr_supdata3", color = "0.52 0.6 0.85", style="rounded"];
 	37[label = "gcta_reml_std_mean", color = "0.51 0.6 0.85", style="rounded"];
 	38[label = "pheno_std_mean", color = "0.61 0.6 0.85", style="rounded"];
 	39[label = "covar_EAV", color = "0.26 0.6 0.85", style="rounded"];

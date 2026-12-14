@@ -398,19 +398,19 @@ rule gcta_reml_nochr1:
         (gcta --reml --grm {params.grm} --pheno {input.pheno} {params.mpheno} --covar {input.covar} --out {params.out}) &> {log}
         """
 
-rule wr_supdata4:
-    # Supplementary Data 4: h2 and rg of hen means with and without the insertion, rg week 30 vs late with and without it
+rule wr_supdata3:
+    # Supplementary Data 3: h2 and rg of hen means with and without the insertion, rg week 30 vs late with and without it
     input:
-        script = "SCRIPTS/wr_supdata4.r",
+        script = "SCRIPTS/wr_supdata3.r",
         reml = expand("RESULTS/gcta/reml/{t}/all.hsq", t = ["Lmean", "amean", "bmean"]),
         std_reml = expand("RESULTS/gcta/bireml_EAV/Imputed_std_mean/{t}_reml.hsq", t = std_mean_traits),
         std_mean = expand("RESULTS/gcta/bireml_EAV/Imputed_std_mean/{p}.hsq", p = std_mean_pairs),
         std_age = expand("RESULTS/gcta/bireml_EAV/Imputed_std/{p}.hsq", p = std_pairs),
         nochr1 = expand("RESULTS/gcta/reml_nochr1/{t}_{m}.hsq", t = std_mean_traits, m = nochr1_models),
     output:
-        xlsx = "RESULTS/supdata/SupplementaryData4.xlsx",
+        xlsx = "RESULTS/supdata/SupplementaryData3.xlsx",
         txt = "RESULTS/supdata/h2_rg_colour.txt",
-    log: "LOGS/supdata/supdata4.log"
+    log: "LOGS/supdata/supdata3.log"
     conda: "IMAGE_SCM"
     threads: 1
     resources:

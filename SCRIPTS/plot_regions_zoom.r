@@ -1,7 +1,7 @@
 # args <- c("RESULTS/sigregions/regions.txt", "RESULTS/sigregions/variants.txt", "DATA/geno/ensembl_genes_GRCg6a.txt",
 #           "RESULTS/PCA/impute/bcftools_lifted_imputed_gt_QC.prune.in", "PLOTS/sigregions/regions_zoom.png",
 #           "RESULTS/gcta/mlma_impute/all/bmean_all.mlma", "RESULTS/metaGWAS/Labmean_Bw.txt")
-# Supplementary Figure 5: zoom-in on the four significant regions. -log10 P against position (region +- 0.5 Mb) from the GWAS
+# Figure S6: zoom-in on the four significant regions. -log10 P against position (region +- 0.5 Mb) from the GWAS
 # the top variant was taken from (imputed b* GWAS in all hens for chr 1 and chr 12, L*a*b* metaGWAS in Bw hens for chr 5),
 # with the region shaded, the top variant marked, the adjusted Bonferroni threshold, and the genes below.
 args <- commandArgs(TRUE)

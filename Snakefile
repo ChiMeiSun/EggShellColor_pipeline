@@ -24,7 +24,7 @@ wildcard_constraints:
 
 rule all:
     input:
-        # Table 1: descriptive statistics of hen-mean colour; Supplementary Data 3: tests between insertion genotypes
+        # Table 1: descriptive statistics of hen-mean colour; Supplementary Data 6: tests between insertion genotypes
         "RESULTS/publish/pheno_descriptive.txt",
         "RESULTS/supdata/genotype_tests.txt",
         # Supplementary Data 1: colour records per hen and week (exported without animal IDs by Scripts/make_supplementary.R)
@@ -35,17 +35,17 @@ rule all:
         # Figure 3: haplotypes and founder content on chr 1, observed and simulated
         "PLOTS/FounderDetect/Haplotypes_chr1_combine.png",
 
-        # Supplementary Figure 1: Manhattan plots of the array and imputed GWAS in all groups
+        # Figure S2: Manhattan plots of the array and imputed GWAS in all groups
         expand("PLOTS/manplot/combine/arrimp/{pheno}.png", pheno=gwas_phenos),
-        # Supplementary Figure 2: metaGWAS within BB, Bw and ww hens
+        # Figure S3: metaGWAS within BB, Bw and ww hens
         "PLOTS/publish/sup1.png",
-        # Supplementary Figure 4: haplotypes on chr 12
+        # Figure S4: haplotypes on chr 12
         "PLOTS/FounderDetect/Haplotypes_chr12_combine.png",
-        # Supplementary Figure 5: the four significant regions
+        # Figure S6: the four significant regions
         "PLOTS/sigregions/regions_zoom.png",
-        # Supplementary Figure 6: founder detection on chr 1
+        # Figure S5: founder detection on chr 1
         "PLOTS/FounderDetect/sup_founder_content.png",
-        # (Supplementary Figure 3, raw colour records over age, is drawn outside the pipeline by Scripts/overview_rawdata.R)
+        # (Figure S1, raw colour records over age, is drawn outside the pipeline by Scripts/overview_rawdata.R)
 
         # Supplementary Data 2: variants passing the thresholds in each GWAS and genomic inflation (table built by
         # Scripts/make_supplementary.R)
@@ -53,12 +53,12 @@ rule all:
         expand("RESULTS/gcta/sigSNP/mlma_impute/{gen}/{pheno}_{gen}.txt", pheno=gwas_phenos, gen=gwas_gens),
         expand("RESULTS/gcta/sigSNP/metaGWAS/Labmean_{gen}.txt", gen=['all','BB','Bw','ww']),
         "RESULTS/gcta/lambdaGC.txt",
-        # Supplementary Data 4: h2 and rg with and without the insertion effect
+        # Supplementary Data 3: h2 and rg with and without the insertion effect
+        "RESULTS/supdata/SupplementaryData3.xlsx",
+        # Supplementary Data 4 and Table 2: significant regions, allele origin, carrier x ww test at the top variants
         "RESULTS/supdata/SupplementaryData4.xlsx",
-        # Supplementary Data 5 and Table 2: significant regions, allele origin, carrier x ww test at the top variants
+        # Supplementary Data 5 and Table 3: colour by generation, Araucana background test
         "RESULTS/supdata/SupplementaryData5.xlsx",
-        # Supplementary Data 6 and Table 3: colour by generation, Araucana background test
-        "RESULTS/supdata/SupplementaryData6.xlsx",
         # Results text: imputation quality in the significant regions
         "RESULTS/sigregions/impqc/dr2_summary.txt",
 

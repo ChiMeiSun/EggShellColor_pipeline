@@ -1,4 +1,4 @@
-# args <- c("RESULTS/supdata/SupplementaryData5.xlsx", "RESULTS/supdata/SupplementaryData6.xlsx",
+# args <- c("RESULTS/supdata/SupplementaryData4.xlsx", "RESULTS/supdata/SupplementaryData5.xlsx",
 #           "RESULTS/sigregions/regions.txt", "RESULTS/sigregions/variants.txt", "RESULTS/sigregions/origin_summary.txt",
 #           "RESULTS/sigregions/sig_origin.txt", "RESULTS/sigregions/genes.txt", "RESULTS/gcta/tests/chr12_origin.txt",
 #           "RESULTS/gcta/tests/gcta_interaction.txt", "RESULTS/gcta/tests/gcta_separate_fit.txt",
@@ -6,7 +6,7 @@
 #           "INTERMEDIATE/gcta_int/hens.txt", "RESULTS/gcta/tests/colour_by_generation.txt",
 #           "RESULTS/sigregions/region_sources.txt", "RESULTS/sigregions/alt_top_variants.txt",
 #           "RESULTS/sigregions/sig_effects.txt", "RESULTS/sigregions/effects_summary.txt")
-# Supplementary Data 5 (significant regions, origin of the alleles, carrier x ww test) and Supplementary Data 6 (colour across
+# Supplementary Data 4 (significant regions, origin of the alleles, carrier x ww test) and Supplementary Data 5 (colour across
 # generations, Araucana background test). GWAS sources are written out in words, e.g. "mlma_impute/ww/bmean_ww" ->
 # "imputed GWAS, b*, ww hens", "metaGWAS/Labmean_Bw" -> "metaGWAS (L*, a*, b*), Bw hens".
 args <- commandArgs(TRUE)
@@ -34,7 +34,7 @@ src_lab1 <- function(s) {   # one source path -> words
 src_lab <- function(x) sapply(x, function(s) paste(sapply(strsplit(s, ",")[[1]], src_lab1), collapse = "; "), USE.NAMES = FALSE)
 r3 <- function(dt) { for (v in names(dt)) if (is.double(dt[[v]])) set(dt, j = v, value = signif(dt[[v]], 4)); dt }
 
-# ---- Supplementary Data 5 -------------------------------------------------------------------------
+# ---- Supplementary Data 4 -------------------------------------------------------------------------
 # region names as in the text: chr 1, chr 5, chr 12_1, chr 12_2 (regions on the same chromosome numbered by position)
 rn <- d$regions[order(chr, start), .(region, name = if (.N > 1) paste0("chr ", chr, "_", seq_len(.N)) else paste("chr", chr)), by = chr]
 rname <- setNames(rn$name, rn$region)
@@ -96,7 +96,7 @@ readme5 <- data.table(Notes = c(
 write_xlsx(list(README = readme5, regions = r3(reg), region_sources = r3(rsrc), variant_origin = r3(vo), genes = d$genes, top_variants = r3(gi),
                 `top variant AF` = r3(freq)), path = args[1])
 
-# ---- Supplementary Data 6 -------------------------------------------------------------------------
+# ---- Supplementary Data 5 -------------------------------------------------------------------------
 cg <- copy(d$colgen)[, trait := tr_lab[trait]]
 setnames(cg, c("EAVHP", "medians", "p_KW", "pairwise_BH"), c("genotype", "median (n)", "P Kruskal-Wallis", "pairwise Wilcoxon P (BH)"))
 bg <- copy(d$bg)

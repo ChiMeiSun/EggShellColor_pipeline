@@ -501,7 +501,7 @@ rule gcta_int_prep:
         """
 
 rule plot_regions_zoom:
-    # Supplementary Figure 5: -log10 P around the four significant regions (b* GWAS in all hens; metaGWAS in Bw hens for chr 5), with genes
+    # Figure S6: -log10 P around the four significant regions (b* GWAS in all hens; metaGWAS in Bw hens for chr 5), with genes
     input:
         script = "SCRIPTS/plot_regions_zoom.r",
         reg = "RESULTS/sigregions/regions.txt",
@@ -524,7 +524,7 @@ rule plot_regions_zoom:
         """
 
 rule wr_supdata_colour:
-    # Supplementary Data 5 (significant regions, allele origin, carrier x ww test) and 6 (colour by generation, background test)
+    # Supplementary Data 4 (significant regions, allele origin, carrier x ww test) and 5 (colour by generation, background test)
     input:
         script = "SCRIPTS/wr_supdata_colour.r",
         regions = "RESULTS/sigregions/regions.txt",
@@ -544,9 +544,9 @@ rule wr_supdata_colour:
         eff = "RESULTS/sigregions/sig_effects.txt",
         effsum = "RESULTS/sigregions/effects_summary.txt",
     output:
+        sd4 = "RESULTS/supdata/SupplementaryData4.xlsx",
         sd5 = "RESULTS/supdata/SupplementaryData5.xlsx",
-        sd6 = "RESULTS/supdata/SupplementaryData6.xlsx",
-    log: "LOGS/supdata/supdata56.log"
+    log: "LOGS/supdata/supdata45.log"
     threads: 1
     conda: "IMAGE_SCM"
     resources:
@@ -555,7 +555,7 @@ rule wr_supdata_colour:
         temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
     shell:
         """
-        (Rscript --vanilla {input.script} {output.sd5} {output.sd6} {input.regions} {input.variants} {input.summ} {input.origin} {input.genes} {input.freq} {input.gi} {input.sep} {input.ins} {input.bg} {input.hens} {input.colgen} {input.rsrc} {input.alt} {input.eff} {input.effsum}) &> {log}
+        (Rscript --vanilla {input.script} {output.sd4} {output.sd5} {input.regions} {input.variants} {input.summ} {input.origin} {input.genes} {input.freq} {input.gi} {input.sep} {input.ins} {input.bg} {input.hens} {input.colgen} {input.rsrc} {input.alt} {input.eff} {input.effsum}) &> {log}
         """
 
 rule plot_FD_supp:

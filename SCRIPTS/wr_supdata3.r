@@ -1,7 +1,7 @@
-# args <- c("RESULTS/supdata/SupplementaryData4.xlsx", "RESULTS/supdata/h2_rg_colour.txt",
+# args <- c("RESULTS/supdata/SupplementaryData3.xlsx", "RESULTS/supdata/h2_rg_colour.txt",
 #           "RESULTS/gcta/reml", "RESULTS/gcta/bireml_EAV/Imputed_std_mean", "RESULTS/gcta/bireml/Imputed", "RESULTS/gcta/bireml_EAV/Imputed_std",
 #           "RESULTS/gcta/reml_nochr1")
-# Supplementary Data 4: h2 and rg of L*mean, a*mean and b*mean (mean over all records of each hen) as measured (generation as
+# Supplementary Data 3: h2 and rg of L*mean, a*mean and b*mean (mean over all records of each hen) as measured (generation as
 # fixed effect) and standardised (mean 0, SD 1 within generation x EAV-HP genotype), rg between week 30 and late records of the
 # same colour, as measured and standardised, and h2 with a GRM without chr 1. GCTA REML with the imputed GRM.
 #   h2:  single-trait REML (measured: RESULTS/gcta/reml/<trait>/all.hsq; standardised: <std_mean dir>/<trait>_reml.hsq)
