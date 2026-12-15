@@ -543,6 +543,7 @@ rule wr_supdata_colour:
         alt = "RESULTS/sigregions/alt_top_variants.txt",
         eff = "RESULTS/sigregions/sig_effects.txt",
         effsum = "RESULTS/sigregions/effects_summary.txt",
+        joint = "RESULTS/gcta/tests/gcta_joint_chr12.txt",
     output:
         sd4 = "RESULTS/supdata/SupplementaryData4.xlsx",
         sd5 = "RESULTS/supdata/SupplementaryData5.xlsx",
@@ -555,7 +556,7 @@ rule wr_supdata_colour:
         temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
     shell:
         """
-        (Rscript --vanilla {input.script} {output.sd4} {output.sd5} {input.regions} {input.variants} {input.summ} {input.origin} {input.genes} {input.freq} {input.gi} {input.sep} {input.ins} {input.bg} {input.hens} {input.colgen} {input.rsrc} {input.alt} {input.eff} {input.effsum}) &> {log}
+        (Rscript --vanilla {input.script} {output.sd4} {output.sd5} {input.regions} {input.variants} {input.summ} {input.origin} {input.genes} {input.freq} {input.gi} {input.sep} {input.ins} {input.bg} {input.hens} {input.colgen} {input.rsrc} {input.alt} {input.eff} {input.effsum} {input.joint}) &> {log}
         """
 
 rule plot_FD_supp:
@@ -639,6 +640,33 @@ rule gcta_int_collect:
     shell:
         """
         (Rscript --vanilla {input.script} {params.dir} {output.int} {output.bg}) &> {log}
+        """
+
+rule gcta_int_joint:
+    # are the two chr 12 regions independent? both top variants (each with dose and dose x carrier) in one GCTA model of all
+    # offspring hens, same fixed effects and GRM as rule gcta_int_run; 12 runs of a few seconds; also r2 between the two doses
+    input:
+        script = "SCRIPTS/gcta_joint_chr12.r",
+        jobs = "INTERMEDIATE/gcta_int/jobs.txt",
+        hens = "INTERMEDIATE/gcta_int/hens.txt",
+        reg = "RESULTS/sigregions/regions.txt",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
+    output:
+        "RESULTS/gcta/tests/gcta_joint_chr12.txt"
+    params:
+        dir = "INTERMEDIATE/gcta_int",
+        grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
+        out = "INTERMEDIATE/gcta_joint_chr12",
+    log: "LOGS/gcta_int/joint_chr12.log"
+    threads: 4
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 20 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 60,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {params.dir} {input.reg} {params.grm} {params.out} {output} {threads}) &> {log}
         """
 
 rule plot_dose_lines:

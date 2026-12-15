@@ -5,7 +5,8 @@
 #           "RESULTS/gcta/tests/insertion_region.txt", "RESULTS/gcta/tests/gcta_background.txt",
 #           "INTERMEDIATE/gcta_int/hens.txt", "RESULTS/gcta/tests/colour_by_generation.txt",
 #           "RESULTS/sigregions/region_sources.txt", "RESULTS/sigregions/alt_top_variants.txt",
-#           "RESULTS/sigregions/sig_effects.txt", "RESULTS/sigregions/effects_summary.txt")
+#           "RESULTS/sigregions/sig_effects.txt", "RESULTS/sigregions/effects_summary.txt",
+#           "RESULTS/gcta/tests/gcta_joint_chr12.txt")
 # Supplementary Data 4 (significant regions, origin of the alleles, carrier x ww test) and Supplementary Data 5 (colour across
 # generations, Araucana background test). GWAS sources are written out in words, e.g. "mlma_impute/ww/bmean_ww" ->
 # "imputed GWAS, b*, ww hens", "metaGWAS/Labmean_Bw" -> "metaGWAS (L*, a*, b*), Bw hens".
@@ -17,7 +18,7 @@ library(writexl)
 
 f <- args[3:length(args)]
 names(f) <- c("regions", "variants", "origin_summary", "sig_origin", "genes", "freq", "gi", "sep",
-              "ins", "bg", "hens", "colgen", "rsrc", "alt", "eff", "effsum")
+              "ins", "bg", "hens", "colgen", "rsrc", "alt", "eff", "effsum", "joint")
 d <- lapply(f, fread)
 
 tr_lab <- c(Lmean = "L*", amean = "a*", bmean = "b*")
@@ -83,6 +84,12 @@ rsrc <- copy(d$rsrc)[, gwas := src_lab(gwas)]
 setnames(rsrc, c("gwas", "top_SNP", "top_p", "region_top_SNP", "top_is_region_top"),
          c("GWAS", "top_variant_in_this_GWAS", "P", "top_variant_used", "same_as_used"))
 
+# both chr 12 top variants in one model (gcta_joint_chr12.r); region names are already chr 12_1 / chr 12_2
+joint <- copy(d$joint)
+joint[, term := factor(term, c("effect in ww", "effect in carriers", "carriers minus ww"))][, trait := factor(trait, c("L*", "a*", "b*"))]
+setorder(joint, region, trait, term)
+joint[, `:=`(term = as.character(term), trait = as.character(trait))]
+
 freq <- merge(d$freq, al, by = "SNP", sort = FALSE)[, .(SNP, Araucana_allele, set, Generation, n, freq, n_with_allele)]
 
 readme5 <- data.table(Notes = c(
@@ -92,8 +99,9 @@ readme5 <- data.table(Notes = c(
     "variant_origin: every significant variant of the regions, with the frequency of its Araucana allele in the Araucana and White Layer founders and the effect (SE, P) per copy of the Araucana allele on L*, a* and b* in the imputed GWAS in all hens. ",
     "genes: Ensembl genes (GRCg6a) overlapping each region.",
     "top_variants: all offspring hens (BC1, BC2, IC). model 'one model': mixed model (GCTA --reml --reml-est-fix, imputed GRM) of colour on generation x genotype (fixed), the Araucana allele dose at the top variant, and dose x carrier. 'effect in ww' and 'effect in carriers' are per copy of the Araucana allele; 'carriers minus ww' is their difference (Wald test). Carriers: BB and Bw hens together. 'colour standardised within group' = colour scaled to mean 0, SD 1 within generation x genotype (scale check). model 'separate fits': the allele effect fitted separately in carriers and in ww hens, each with its own h2 and residual variance; the SE of the difference is the square root of the sum of the two squared SEs. variant_set: top variant used, or alternative top variant of another GWAS of the same region (sensitivity check).",
+    "chr12_joint: the top variants of chr 12_1 and chr 12_2 fitted together in one model of all offspring hens (same model as top_variants, one model, colour), each with its dose and dose x carrier; the rows of each region give its effects adjusted for the other region. r2_between_top_variants: squared correlation between the Araucana allele doses at the two top variants in these hens.",
     "top variant AF: frequency of the Araucana allele at the four top variants by generation, in all genotyped animals and in phenotyped hens by EAV-HP genotype."))
-write_xlsx(list(README = readme5, regions = r3(reg), region_sources = r3(rsrc), variant_origin = r3(vo), genes = d$genes, top_variants = r3(gi),
+write_xlsx(list(README = readme5, regions = r3(reg), region_sources = r3(rsrc), variant_origin = r3(vo), genes = d$genes, top_variants = r3(gi), chr12_joint = r3(joint),
                 `top variant AF` = r3(freq)), path = args[1])
 
 # ---- Supplementary Data 5 -------------------------------------------------------------------------
