@@ -57,7 +57,7 @@ readme <- data.table(Notes = c(
     "standardised: colour standardised to mean 0 and SD 1 within generation x EAV-HP genotype before the analysis, with generation x genotype as a fixed effect. The GRMs are the same as for colour as measured.",
     "h2: single-trait REML. rg between colours: bivariate REML of the means over all records. rg week 30 vs late: bivariate REML of the week 30 and late records of the same colour (based on different measurements, except in IC, where the week 36 record contributed to both).",
     "GRM: 'all chromosomes' = GRM from all imputed variants; 'without chr 1' = GRM from the imputed variants without chr 1 (3,914,516 of 4,868,808 variants).",
-    "An rg of 1 lies on the boundary of the parameter space and means not distinguishable from 1. n: number of records in the analysis as reported by GCTA (in bivariate analyses the records of both traits, so about two per hen)."))
+    "An rg of 1 lies on the boundary of the parameter space. n: number of records in the analysis as reported by GCTA (in bivariate analyses the records of both traits, so about two per hen)."))
 out <- copy(res)[, file := NULL]
 for (v in c("estimate", "se")) set(out, j = v, value = round(out[[v]], 3))
 write_xlsx(list(README = readme, h2_rg = out), out_xlsx)
