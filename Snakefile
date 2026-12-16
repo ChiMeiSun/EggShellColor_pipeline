@@ -30,37 +30,38 @@ rule all:
         # Supplementary Data 1: colour records per hen and week (exported without animal IDs by Scripts/make_supplementary.R)
         "RESULTS/supdata/SupplementaryData1.txt",
 
-        # Figure 2: PCA, phenotypic and genetic correlations and h2, metaGWAS in all hens, colour by generation and genotype
-        "PLOTS/publish/fig2.png",
-        # Figure 3: haplotypes and founder content on chr 1, observed and simulated
+        # Figure 2: haplotypes and founder content on chr 1, observed and simulated
         "PLOTS/FounderDetect/Haplotypes_chr1_combine.png",
+        # Figure 3 (file name fig2.png): PCA, phenotypic and genetic correlations and h2, metaGWAS in all hens, colour by generation and genotype
+        "PLOTS/publish/fig2.png",
 
         # Figure S2: Manhattan plots of the array and imputed GWAS in all groups
         expand("PLOTS/manplot/combine/arrimp/{pheno}.png", pheno=gwas_phenos),
-        # Figure S3: metaGWAS within BB, Bw and ww hens
+        # Figure S3 (file name sup1.png): metaGWAS within BB, Bw and ww hens
         "PLOTS/publish/sup1.png",
         # Figure S4: haplotypes on chr 12
         "PLOTS/FounderDetect/Haplotypes_chr12_combine.png",
-        # Figure S6: the four significant regions
-        "PLOTS/sigregions/regions_zoom.png",
         # Figure S5: founder detection on chr 1
         "PLOTS/FounderDetect/sup_founder_content.png",
-        # (Figure S1, raw colour records over age, is drawn outside the pipeline by Scripts/overview_rawdata.R)
+        # Figure S6: the four significant regions
+        "PLOTS/sigregions/regions_zoom.png",
+        # (Figure S1, raw colour records over age, is drawn outside the pipeline by Scripts/overview_rawdata.R;
+        # Figure S7 shows photographs of eggs)
 
         # Supplementary Data 2: loci passing the thresholds in each GWAS and genomic inflation
         "RESULTS/supdata/SupplementaryData2.xlsx",
         # Supplementary Data 3: h2 and rg with and without the insertion effect
         "RESULTS/supdata/SupplementaryData3.xlsx",
-        # Supplementary Data 4 and Table 2: significant regions, allele origin, carrier x ww test at the top variants
+        # Supplementary Data 4, Table 2 and Table 3: significant regions, allele origin, carrier x ww test at the top variants
         "RESULTS/supdata/SupplementaryData4.xlsx",
-        # Supplementary Data 5 and Table 3: colour by generation, Araucana background test
+        # Supplementary Data 5 and Table 4: colour by generation, Araucana background test
         "RESULTS/supdata/SupplementaryData5.xlsx",
-        # Results text: imputation quality in the significant regions
-        "RESULTS/sigregions/impqc/dr2_summary.txt",
 
         # checks not reported in the manuscript (kept in case reviewers ask): carrier x ww test within each generation
         # and with separate effects for BB and Bw hens (in gcta_interaction.txt), dose plots and slopes by generation,
         # robustness checks of the carrier x ww test, first chr 12 test
+        # imputation quality (DR2) in the significant regions
+        "RESULTS/sigregions/impqc/dr2_summary.txt",
         "RESULTS/gcta/tests/slope_by_generation.txt",
         "RESULTS/gcta/tests/robust/scale_check.txt",
         "RESULTS/gcta/tests/chr12_interaction.txt",

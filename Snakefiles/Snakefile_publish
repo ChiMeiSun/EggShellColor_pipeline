@@ -99,30 +99,6 @@ rule plot_fig2:
         ) &> {log}
         """
 
-rule plot_fig2_v2:
-    # same figure, bottom row with one panel per generation (facet layout)
-    input:
-        script = "SCRIPTS/plot_fig2.r",
-        phe = "DATA/pheno/IMAGE_metadata_traits.csv",
-        p1 = "PLOTS/PCA/Lab.png",
-        p2 = "PLOTS/publish/PhenoCor.png",
-        p3 = "PLOTS/manplot/metaGWAS/Labmean_all.png",
-    output:
-        p = "PLOTS/publish/fig2_v2.png"
-    log: "LOGS/plot/publish/fig2_v2.log"
-    benchmark: "LOGS/plot/publish/fig2_v2.bench"
-    conda: "IMAGE_SCM" #"environments/IMAGE_SCM.yaml"
-    threads: 1
-    resources:
-        mem_mb = lambda wildcards, attempt: int(attempt) * 20000,
-        time = lambda wildcards, attempt: int(attempt) * 60,
-        temp = lambda wildcards,attempt: "${TMP_LOCAL}" if int(attempt)==1 else 'TEMP/'
-    shell:
-        """
-        (
-        Rscript --vanilla {input.script} {input.phe} {input.p1} {input.p2} {input.p3} {output.p} facet
-        ) &> {log}
-        """
 
 rule plot_sup1:
     input:

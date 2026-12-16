@@ -18,7 +18,7 @@ grouped by manuscript item. Checks that are not reported in the manuscript are l
   - `Snakefile_publish`: figures and tables of the manuscript
 - `SCRIPTS/`: R scripts called by the rules; `SCRIPTS/packages/`: Beagle 5.4 (22Jul22.46e)
 - `envs/`: conda environments used by the rules (`conda env export --no-builds`)
-- `docs/rulegraph.pdf`, `docs/rulegraph.png`: rule graph of the pipeline
+- `docs/rulegraph.dot`, `docs/rulegraph.pdf`, `docs/rulegraph.png`: rule graph of the pipeline
 
 Data (`DATA/`) and results (`INTERMEDIATE/`, `RESULTS/`, `PLOTS/`) are not part of the repository.
 
@@ -43,8 +43,11 @@ The pipeline was run on a SLURM cluster with a Snakemake profile named `slurm`:
 
 ```
 snakemake --profile slurm
-snakemake --rulegraph | dot -Tpdf > docs/rulegraph.pdf
+snakemake --rulegraph > docs/rulegraph.dot
+dot -Tpdf docs/rulegraph.dot > docs/rulegraph.pdf
+dot -Tpng docs/rulegraph.dot > docs/rulegraph.png
 ```
 
 The imputed genotypes come from a separate imputation pipeline; rules `QC_impute` and `bfile_beagle_impute` document
-how they were filtered and converted.
+how they were filtered (DR2 >= 0.8) and converted; their input is not part of this repository, so they do not
+appear in the rule graph.
