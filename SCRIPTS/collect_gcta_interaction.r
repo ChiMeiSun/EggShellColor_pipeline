@@ -76,7 +76,7 @@ bg <- res[analysis == "background" & term == "ara10"]
 bg[, c("share_def", "loci") := tstrsplit(param, "_")]
 bg[, model := paste0("GRM, ", ifelse(loci == "alone", "share only", "four top variants added"))]
 # same models without the GRM
-snps <- unique(na.omit(jobs$SNP))
+snps <- unique(na.omit(jobs[analysis == "interaction", SNP]))  # the four top variants only, not the sensitivity variants
 D <- as.matrix(hens[, paste0("d_", snps), with = FALSE])
 ols <- list()
 for (i in which(jobs$analysis == "background")) {
