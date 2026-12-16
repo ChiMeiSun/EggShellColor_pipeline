@@ -289,6 +289,7 @@ rule test_chr12_dilution:
         "RESULTS/gcta/tests/dilution_test.txt",
         "RESULTS/gcta/tests/chrZ_het_by_sex.txt",
         "RESULTS/gcta/tests/chrZ_top_snp.txt",
+        "INTERMEDIATE/tests/chr12.raw",
     params:
         imp = "INTERMEDIATE/beagleimpute/bcftools_lifted_imputed_gt_QC",
         arr = "INTERMEDIATE/ori/IMAGE_QC",
@@ -473,6 +474,7 @@ rule gcta_int_prep:
         block = "RESULTS/Blocklist/blocklist.rds",
         grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
         dep = "RESULTS/gcta/tests/chr12_interaction.txt",
+        raw = "INTERMEDIATE/tests/chr12.raw",
         variants = "RESULTS/sigregions/variants.txt",
         reg = "RESULTS/sigregions/regions.txt",
         alt = "RESULTS/sigregions/alt_top_variants.txt",
@@ -486,7 +488,6 @@ rule gcta_int_prep:
         ins = "RESULTS/gcta/tests/insertion_region.txt",
     params:
         grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
-        raw = "INTERMEDIATE/tests/chr12.raw",
         out = "INTERMEDIATE/gcta_int",
     log: "LOGS/gcta_int/prep.log"
     threads: 1
@@ -497,7 +498,7 @@ rule gcta_int_prep:
         temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
     shell:
         """
-        (Rscript --vanilla {input.script} {input.meta} {input.ped} {input.map} {input.block} {params.grm} {params.raw} {input.variants} {input.reg} {params.out} {output.ins} {input.alt} {input.rraw} {input.sig_ins}) &> {log}
+        (Rscript --vanilla {input.script} {input.meta} {input.ped} {input.map} {input.block} {params.grm} {input.raw} {input.variants} {input.reg} {params.out} {output.ins} {input.alt} {input.rraw} {input.sig_ins}) &> {log}
         """
 
 rule plot_regions_zoom:
@@ -720,6 +721,7 @@ rule check_interaction_robust:
         block = "RESULTS/Blocklist/blocklist.rds",
         grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all.grm.bin",
         dep = "RESULTS/gcta/tests/chr12_interaction.txt",
+        raw = "INTERMEDIATE/tests/chr12.raw",
         variants = "RESULTS/sigregions/variants.txt",
         reg = "RESULTS/sigregions/regions.txt",
     output:
@@ -729,7 +731,6 @@ rule check_interaction_robust:
         "RESULTS/gcta/tests/robust/custom_reml_for_gcta.txt",
     params:
         grm = "RESULTS/gcta/GRM/GRM_bin_imputed_QC_all",
-        raw = "INTERMEDIATE/tests/chr12.raw",
         out = "RESULTS/gcta/tests/robust",
     log: "LOGS/robust/check.log"
     threads: 1
@@ -740,7 +741,7 @@ rule check_interaction_robust:
         temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
     shell:
         """
-        (Rscript --vanilla {input.script} {input.meta} {input.ped} {input.map} {input.block} {params.grm} {params.raw} {input.variants} {input.reg} {params.out}) &> {log}
+        (Rscript --vanilla {input.script} {input.meta} {input.ped} {input.map} {input.block} {params.grm} {input.raw} {input.variants} {input.reg} {params.out}) &> {log}
         """
 
 # checkpoint gcta_mlmaloco_Gen:
@@ -773,3 +774,26 @@ rule check_interaction_robust:
 #         (gcta --mlma-loco --bfile {params.name} --keep {input.id} --autosome-num 40 --maf 0.01 \
 #         --pheno {input.pheno} {params.covar_flag} --out {params.out}) &> {log} || true
 #         """
+
+rule wr_supdata2:
+    # Supplementary Data 2: loci passing the adjusted Bonferroni threshold in each GWAS (one row per signal; variants
+    # of a GWAS less than 5 Mb apart are one signal) and genomic inflation factors
+    input:
+        script = "SCRIPTS/wr_supdata2.r",
+        lam = "RESULTS/gcta/lambdaGC.txt",
+        sig = expand("RESULTS/gcta/sigSNP/mlma_impute/{gen}/{pheno}_{gen}.txt", pheno=gwas_phenos, gen=gwas_gens) + \
+            expand("RESULTS/gcta/sigSNP/mlma/{gen}/{pheno}_{gen}.txt", pheno=gwas_phenos, gen=gwas_gens) + \
+            expand("RESULTS/gcta/sigSNP/metaGWAS/Labmean_{gen}.txt", gen=['all','BB','Bw','ww']),
+    output:
+        sd2 = "RESULTS/supdata/SupplementaryData2.xlsx",
+    log: "LOGS/supdata/supdata2.log"
+    threads: 1
+    conda: "IMAGE_SCM"
+    resources:
+        mem_mb = lambda wildcards, attempt: int(attempt) * 4 * 1000,
+        time = lambda wildcards, attempt: int(attempt) * 30,
+        temp = lambda wildcards, attempt: "${TMP_LOCAL}" if int(attempt) == 1 else 'TEMP/'
+    shell:
+        """
+        (Rscript --vanilla {input.script} {output.sd2} {input.lam} {input.sig}) &> {log}
+        """

@@ -82,7 +82,8 @@ sum_reps <- lapply(rep_files, get_snp_contribution, map = map[CHROM == "1"])
 sum_reps <- rbindlist(sum_reps, idcol = "rep")
 sum_reps[, POS := POS / 1e6]
 
-mean_reps <- sum_reps[, .(mean_fc = mean(fc)), 
+# an origin absent at a SNP in a replicate has no row there but is truly 0 %, so divide by the number of replicates
+mean_reps <- sum_reps[, .(mean_fc = sum(fc) / length(rep_files)), 
                       by = .(generation, POS, origin)]
 
 # visualize fs on chr 1 by generation

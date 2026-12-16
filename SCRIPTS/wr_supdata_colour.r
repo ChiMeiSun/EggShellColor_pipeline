@@ -91,6 +91,9 @@ setorder(joint, region, trait, term)
 joint[, `:=`(term = as.character(term), trait = as.character(trait))]
 
 freq <- merge(d$freq, al, by = "SNP", sort = FALSE)[, .(SNP, Araucana_allele, set, Generation, n, freq, n_with_allele)]
+# F1 is left out: some heterozygous F1 genotypes were miscalled as homozygous (array SNPs inconsistent with the pedigree,
+# e.g. all 31 F1 called as the White Layer homozygote at rs315951783 near 12:4650992 although their Araucana sires carry the allele)
+freq <- freq[Generation != "F1"]
 
 readme5 <- data.table(Notes = c(
     "Significant regions followed up in this study: significant variants (adjusted Bonferroni threshold) of the imputed b* GWAS in all hens and of the imputed L*, a* and b* GWAS and the L*a*b* metaGWAS within BB, Bw and ww hens (insertion genotype constant), grouped into regions (new region at gaps > 1 Mb). The L* and a* GWAS in all hens were not used.",

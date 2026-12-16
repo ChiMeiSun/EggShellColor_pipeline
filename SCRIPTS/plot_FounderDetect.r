@@ -192,13 +192,15 @@ ggfc <- ggplot(tmp_WL_cont)+
     theme(legend.position = "none")
 
 
-mean_reps <- sim[, .(mean_fc = mean(fc)), 
-                      by = .(generation, POS, origin)]
-
 # C: Araucana content in IC, observed vs mean of the two simulations (random selection among carriers,
 # selection for recombination close to the insertion); bands: 10-90 % range over the replicates
 obs <- tmp_WL_cont[origin == "Ara", .(what = "obs", POS = pos / 1e6, fc = cont)]
 sims <- rbindlist(list(random = sim[origin == "Araucana"], recomb = sim2[origin == "Araucana"]), idcol = "what")
+# an Araucana piece absent at a SNP in a replicate has no row there but is truly 0 %: add these zeros before averaging
+reps_all <- list(random = unique(sim$rep), recomb = unique(sim2$rep))
+full <- rbindlist(lapply(names(reps_all), function(w) CJ(what = w, rep = reps_all[[w]], POS = unique(sims[what == w, POS]))))
+sims <- sims[, .(what, rep, POS, fc)][full, on = .(what, rep, POS)]
+sims[is.na(fc), fc := 0]
 sumsim <- sims[, .(fc = mean(fc), lo = quantile(fc, 0.1), hi = quantile(fc, 0.9)), by = .(what, POS)]
 
 labs_what <- c(obs = "Observed (IC)",

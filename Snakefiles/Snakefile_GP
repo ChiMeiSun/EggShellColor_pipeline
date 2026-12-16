@@ -407,6 +407,7 @@ rule wr_supdata3:
         std_mean = expand("RESULTS/gcta/bireml_EAV/Imputed_std_mean/{p}.hsq", p = std_mean_pairs),
         std_age = expand("RESULTS/gcta/bireml_EAV/Imputed_std/{p}.hsq", p = std_pairs),
         nochr1 = expand("RESULTS/gcta/reml_nochr1/{t}_{m}.hsq", t = std_mean_traits, m = nochr1_models),
+        full = expand("RESULTS/gcta/bireml/Imputed/{p}.hsq", p = ["Lmean_amean", "Lmean_bmean", "amean_bmean", "L30_Llate", "a30_alate", "b30_blate"]),
     output:
         xlsx = "RESULTS/supdata/SupplementaryData3.xlsx",
         txt = "RESULTS/supdata/h2_rg_colour.txt",
