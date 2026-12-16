@@ -51,3 +51,9 @@ dot -Tpng docs/rulegraph.dot > docs/rulegraph.png
 The imputed genotypes come from a separate imputation pipeline; rules `QC_impute` and `bfile_beagle_impute` document
 how they were filtered (DR2 >= 0.8) and converted; their input is not part of this repository, so they do not
 appear in the rule graph.
+
+## License
+
+The code in this repository is released under the MIT License (see `LICENSE`).
+`SCRIPTS/packages/beagle.22Jul22.46e.jar` (Beagle, B. L. Browning) is included unchanged and is distributed
+under its own license (GNU General Public License v3).
